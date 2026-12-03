@@ -1,0 +1,33 @@
+{
+  "$id": "DatasetSummary.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "is_synthetic": {
+      "title": "Is Synthetic",
+      "type": "boolean"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "is_synthetic",
+    "source"
+  ],
+  "title": "DatasetSummary",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

@@ -1,0 +1,116 @@
+{
+  "$id": "FactoryInfo.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "currency": {
+      "default": "JOD",
+      "title": "Currency",
+      "type": "string"
+    },
+    "data_notice": {
+      "title": "Data Notice",
+      "type": "string"
+    },
+    "emission_factor_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Emission Factor Source"
+    },
+    "grid_emission_factor_kg_per_kwh": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Grid Emission Factor Kg Per Kwh"
+    },
+    "horizon_hours": {
+      "exclusiveMinimum": 0,
+      "maximum": 336,
+      "title": "Horizon Hours",
+      "type": "integer"
+    },
+    "horizon_start": {
+      "description": "Start of the planning horizon (slot 0), plant-local.",
+      "examples": [
+        "2026-01-05T00:00:00"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+      "title": "Horizon Start",
+      "type": "string",
+      "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "is_synthetic": {
+      "default": true,
+      "title": "Is Synthetic",
+      "type": "boolean"
+    },
+    "location_label": {
+      "title": "Location Label",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "sector": {
+      "title": "Sector",
+      "type": "string"
+    },
+    "slot_minutes": {
+      "default": 15,
+      "exclusiveMinimum": 0,
+      "maximum": 60,
+      "title": "Slot Minutes",
+      "type": "integer"
+    },
+    "tariff_notice": {
+      "default": "",
+      "title": "Tariff Notice",
+      "type": "string"
+    },
+    "transfer_lag_minutes": {
+      "default": 30,
+      "minimum": 0,
+      "title": "Transfer Lag Minutes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "sector",
+    "location_label",
+    "currency",
+    "is_synthetic",
+    "data_notice",
+    "horizon_start",
+    "horizon_hours",
+    "slot_minutes",
+    "transfer_lag_minutes",
+    "grid_emission_factor_kg_per_kwh",
+    "emission_factor_source",
+    "tariff_notice"
+  ],
+  "title": "FactoryInfo",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

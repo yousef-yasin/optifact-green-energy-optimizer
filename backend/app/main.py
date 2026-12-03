@@ -1,15 +1,16 @@
 """OPTIFACT FastAPI application."""
 from __future__ import annotations
 
+import logging
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,11 +22,14 @@ from core.domain import FactoryDataset, MissionConfig
 from core.problem import build_problem
 
 from . import reports
+from . import schemas as sc
 from .config import ROOT, settings
 from .db import (AgentRun, AuditLog, DatasetRow, Decision, Execution, Mission, Plan, ToolCall, audit,
                  get_session, init_db, new_id, SessionLocal)
+from .schemas import DecisionIn, ExecuteIn, MissionCreate, Modification  # noqa: F401  (request models)
 
 DEMO_ID = "demo-plastics-plant"
+log = logging.getLogger("optifact.api")
 
 
 def load_demo(reset: bool = False) -> None:
@@ -56,10 +60,40 @@ async def lifespan(_app: FastAPI):  # noqa: ANN201
 
 
 app = FastAPI(title="OPTIFACT API", version="1.0.0", lifespan=lifespan,
+              # stable, readable operationIds (= handler names) for generated API clients
+              generate_unique_id_function=lambda route: route.name,
+              # any endpoint can fail unexpectedly; see unhandled_error() below
+              responses={500: {"model": sc.ErrorResponse,
+                               "description": "Unexpected server error. `detail` carries an error reference "
+                                              "for the server log; never a stack trace."}},
               description="The Green Industrial Decision Engine: agents + OR-Tools CP-SAT + human approval. "
                           "All bundled data is synthetic.")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+    """Unhandled exceptions -> ErrorResponse contract. HTTPException (incl. deliberate 500s) and
+    request-validation errors keep their own handlers and bodies. The client gets only an opaque
+    reference; the traceback goes to the server log under the same reference."""
+    ref = f"ERR-{uuid.uuid4().hex[:12]}"
+    log.error("unhandled error %s on %s %s", ref, request.method, request.url.path, exc_info=exc)
+    body = sc.ErrorResponse(detail=f"Internal server error (reference {ref}).")
+    return JSONResponse(status_code=500, content=body.model_dump(mode="json"))
+
+
+# ------------------------------------------------------------------ contract: documented error responses
+def _err(code: int, description: str, model=sc.ErrorResponse) -> dict[int, dict[str, Any]]:  # noqa: ANN001
+    return {code: {"model": model, "description": description}}
+
+
+E404 = _err(404, "Referenced dataset, mission or plan does not exist.")
+E409 = _err(409, "Request conflicts with the current state (e.g. approval gate, mission already running).")
+E422 = _err(422, "Request does not match the declared schema.", sc.RequestValidationErrorResponse)
+E422_RULE = _err(422, "Schema violation (list detail) or business-rule violation (string detail).",
+                 sc.UnprocessableResponse)
+E500 = _err(500, "Approval workflow failed unexpectedly.")
 
 
 # ------------------------------------------------------------------ helpers
@@ -96,25 +130,25 @@ def _active_plan(s: Session, mission_id: str) -> Plan | None:
 
 
 # ------------------------------------------------------------------ system
-@app.get("/api/health")
+@app.get("/api/health", response_model=sc.HealthResponse)
 def health() -> dict[str, Any]:
     import ortools
     return {"status": "ok", "ortools": ortools.__version__, "llm": llm_status(), "agents": AGENT_NAMES}
 
 
-@app.get("/api/agents")
+@app.get("/api/agents", response_model=list[sc.AgentInfo])
 def agents() -> list[dict[str, str]]:
     return [{"name": n, "role": AGENT_ROLES[n]} for n in AGENT_NAMES]
 
 
 # ------------------------------------------------------------------ datasets
-@app.get("/api/datasets")
+@app.get("/api/datasets", response_model=list[sc.DatasetSummary])
 def list_datasets(s: Session = Depends(get_session)) -> list[dict[str, Any]]:
     return [{"id": r.id, "name": r.name, "is_synthetic": r.is_synthetic, "source": r.source}
             for r in s.scalars(select(DatasetRow))]
 
 
-@app.get("/api/datasets/{dataset_id}")
+@app.get("/api/datasets/{dataset_id}", response_model=sc.DatasetDetail, responses={**E404, **E422})
 def get_dataset(dataset_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     ds = _dataset(s, dataset_id)
     p = build_problem(ds)
@@ -131,14 +165,14 @@ def get_dataset(dataset_id: str, s: Session = Depends(get_session)) -> dict[str,
     return out
 
 
-@app.post("/api/datasets/demo/reset")
+@app.post("/api/datasets/demo/reset", response_model=sc.DatasetResetResponse)
 def reset_demo() -> dict[str, str]:
     load_demo(reset=True)
     return {"status": "reloaded", "dataset_id": DEMO_ID}
 
 
 # ------------------------------------------------------------------ overview
-@app.get("/api/overview")
+@app.get("/api/overview", response_model=sc.Overview, responses=E404)
 def overview(s: Session = Depends(get_session)) -> dict[str, Any]:
     ds = _dataset(s, DEMO_ID)
     missions = list(s.scalars(select(Mission).order_by(Mission.created_at.desc()).limit(10)))
@@ -167,13 +201,8 @@ def overview(s: Session = Depends(get_session)) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ missions
-class MissionCreate(MissionConfig):
-    dataset_id: str = DEMO_ID
-    created_by: str = Field(default="planner", max_length=100)
-    run_async: bool = True
-
-
-@app.post("/api/missions", status_code=201)
+@app.post("/api/missions", status_code=201, response_model=sc.Mission,
+          responses={**E404, **E409, **E422})
 def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> dict[str, Any]:
     _dataset(s, body.dataset_id)
     if s.scalar(select(Mission).where(Mission.status == "RUNNING")):
@@ -192,12 +221,12 @@ def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> di
     return _mission_dict(m)
 
 
-@app.get("/api/missions")
+@app.get("/api/missions", response_model=list[sc.Mission])
 def list_missions(s: Session = Depends(get_session)) -> list[dict[str, Any]]:
     return [_mission_dict(m) for m in s.scalars(select(Mission).order_by(Mission.created_at.desc()))]
 
 
-@app.get("/api/missions/{mission_id}")
+@app.get("/api/missions/{mission_id}", response_model=sc.MissionDetail, responses={**E404, **E422})
 def get_mission(mission_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     m = s.get(Mission, mission_id)
     if not m:
@@ -210,7 +239,7 @@ def get_mission(mission_id: str, s: Session = Depends(get_session)) -> dict[str,
             "baseline_plan_id": next((p.id for p in plans if p.kind == "BASELINE"), None)}
 
 
-@app.get("/api/missions/{mission_id}/trace")
+@app.get("/api/missions/{mission_id}/trace", response_model=sc.MissionTrace, responses={**E404, **E422})
 def mission_trace(mission_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     m = s.get(Mission, mission_id)
     if not m:
@@ -231,7 +260,7 @@ def mission_trace(mission_id: str, s: Session = Depends(get_session)) -> dict[st
 
 
 # ------------------------------------------------------------------ plans
-@app.get("/api/plans/{plan_id}")
+@app.get("/api/plans/{plan_id}", response_model=sc.PlanDetail, responses={**E404, **E422})
 def get_plan(plan_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     p = s.get(Plan, plan_id)
     if not p:
@@ -249,20 +278,8 @@ def get_plan(plan_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
                           "impact": ex.impact} if ex else None}
 
 
-class Modification(BaseModel):
-    op_id: str
-    machine_id: str | None = None
-    start_hour: float | None = Field(default=None, ge=0)
-
-
-class DecisionIn(BaseModel):
-    action: Literal["APPROVE", "REJECT", "MODIFY"]
-    reviewer: str = Field(min_length=1, max_length=100)
-    comment: str = ""
-    modifications: list[Modification] = []
-
-
-@app.post("/api/plans/{plan_id}/decision")
+@app.post("/api/plans/{plan_id}/decision", response_model=sc.DecisionResponse,
+          responses={**E404, **E409, **E422_RULE, **E500})
 def decide(plan_id: str, body: DecisionIn) -> dict[str, Any]:
     try:
         return approval_controller.decide(plan_id, body.action, body.reviewer, body.comment,
@@ -271,11 +288,8 @@ def decide(plan_id: str, body: DecisionIn) -> dict[str, Any]:
         raise HTTPException(exc.code, str(exc)) from exc
 
 
-class ExecuteIn(BaseModel):
-    actor: str = Field(min_length=1, max_length=100)
-
-
-@app.post("/api/plans/{plan_id}/execute")
+@app.post("/api/plans/{plan_id}/execute", response_model=sc.ExecuteResponse,
+          responses={**E404, **E409, **E422, **E500})
 def execute(plan_id: str, body: ExecuteIn) -> dict[str, Any]:
     try:
         return approval_controller.execute(plan_id, body.actor)
@@ -284,7 +298,7 @@ def execute(plan_id: str, body: ExecuteIn) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ executions / audit
-@app.get("/api/executions")
+@app.get("/api/executions", response_model=list[sc.ExecutionRecord])
 def executions(s: Session = Depends(get_session)) -> list[dict[str, Any]]:
     return [{"id": e.id, "plan_id": e.plan_id, "mission_id": e.mission_id, "released_by": e.released_by,
              "status": e.status, "created_at": e.created_at.isoformat(), "impact": e.impact,
@@ -292,7 +306,7 @@ def executions(s: Session = Depends(get_session)) -> list[dict[str, Any]]:
             for e in s.scalars(select(Execution).order_by(Execution.created_at.desc()))]
 
 
-@app.get("/api/audit")
+@app.get("/api/audit", response_model=list[sc.AuditEntry], responses=E422)
 def audit_log(limit: int = 200, mission_id: str | None = None, s: Session = Depends(get_session)) -> list[dict]:
     q = select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 2000))
     rows = list(s.scalars(q))
@@ -314,7 +328,13 @@ def _report_data(s: Session, plan_id: str) -> dict[str, Any]:
     return d
 
 
-@app.get("/api/plans/{plan_id}/report.{fmt}")
+@app.get("/api/plans/{plan_id}/report.{fmt}", response_class=Response, responses={
+    200: {"description": "Plan report file (attachment).", "content": {
+        "application/pdf": {"schema": {"type": "string", "format": "binary"}},
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+            {"schema": {"type": "string", "format": "binary"}},
+        "text/csv": {"schema": {"type": "string"}}}},
+    **E404, **E422})
 def report(plan_id: str, fmt: Literal["pdf", "xlsx", "csv"], s: Session = Depends(get_session)) -> Response:
     d = _report_data(s, plan_id)
     if fmt == "pdf":
@@ -329,7 +349,10 @@ def report(plan_id: str, fmt: Literal["pdf", "xlsx", "csv"], s: Session = Depend
                     headers={"Content-Disposition": f'attachment; filename="optifact_{plan_id}.{fmt}"'})
 
 
-@app.get("/api/docs/technical-description.pdf")
+@app.get("/api/docs/technical-description.pdf", response_class=FileResponse, responses={
+    200: {"description": "Technical description PDF.",
+          "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}},
+    **_err(404, "The technical description PDF has not been generated.")})
 def technical_pdf() -> FileResponse:
     path = Path(settings.artifacts_dir) / "OPTIFACT_Technical_Description.pdf"
     if not path.exists():

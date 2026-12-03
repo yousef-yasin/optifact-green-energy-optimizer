@@ -1,0 +1,120 @@
+{
+  "$defs": {
+    "StoredScenario": {
+      "additionalProperties": false,
+      "description": "Scenario as stored with a mission: every key is present.",
+      "properties": {
+        "deadline_shift_hours": {
+          "default": 0.0,
+          "maximum": 48,
+          "minimum": -48,
+          "title": "Deadline Shift Hours",
+          "type": "number"
+        },
+        "demand_multiplier": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "maximum": 3,
+          "title": "Demand Multiplier",
+          "type": "number"
+        },
+        "enforce_material_constraints": {
+          "default": true,
+          "title": "Enforce Material Constraints",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "demand_multiplier",
+        "deadline_shift_hours",
+        "enforce_material_constraints"
+      ],
+      "title": "StoredScenario",
+      "type": "object"
+    },
+    "StoredWeights": {
+      "additionalProperties": false,
+      "description": "Objective weights as stored with a mission: every key is present.",
+      "properties": {
+        "cost": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Cost",
+          "type": "integer"
+        },
+        "energy": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Energy",
+          "type": "integer"
+        },
+        "peak": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Peak",
+          "type": "integer"
+        },
+        "waste": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Waste",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cost",
+        "energy",
+        "waste",
+        "peak"
+      ],
+      "title": "StoredWeights",
+      "type": "object"
+    }
+  },
+  "$id": "StoredMissionConfig.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Mission configuration as stored and returned: every key is present.",
+  "properties": {
+    "name": {
+      "default": "Green optimization mission",
+      "title": "Name",
+      "type": "string"
+    },
+    "scenario": {
+      "$ref": "#/$defs/StoredScenario"
+    },
+    "time_limit_s": {
+      "default": 30.0,
+      "maximum": 600,
+      "minimum": 1,
+      "title": "Time Limit S",
+      "type": "number"
+    },
+    "weights": {
+      "$ref": "#/$defs/StoredWeights"
+    },
+    "workers": {
+      "default": 8,
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Workers",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name",
+    "weights",
+    "scenario",
+    "time_limit_s",
+    "workers"
+  ],
+  "title": "StoredMissionConfig",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

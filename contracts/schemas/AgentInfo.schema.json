@@ -1,0 +1,33 @@
+{
+  "$id": "AgentInfo.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "enum": [
+        "Factory Intelligence Agent",
+        "Data Quality Agent",
+        "Energy Intelligence Agent",
+        "Production Planning Agent",
+        "Optimization Agent",
+        "Independent Validation Agent",
+        "Decision Explanation Agent",
+        "Human Approval Controller"
+      ],
+      "title": "Name",
+      "type": "string"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "role"
+  ],
+  "title": "AgentInfo",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

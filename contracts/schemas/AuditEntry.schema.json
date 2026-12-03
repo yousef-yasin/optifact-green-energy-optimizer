@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "$id": "AuditEntry.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "actor": {
+      "title": "Actor",
+      "type": "string"
+    },
+    "details": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Details",
+      "type": "object"
+    },
+    "entity_id": {
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "entity_type": {
+      "enum": [
+        "dataset",
+        "mission",
+        "plan"
+      ],
+      "title": "Entity Type",
+      "type": "string"
+    },
+    "event": {
+      "enum": [
+        "DATASET_LOADED",
+        "MISSION_CREATED",
+        "MISSION_STARTED",
+        "MISSION_FINISHED",
+        "PLAN_CREATED",
+        "APPROVAL_REQUESTED",
+        "DECISION_REFUSED",
+        "PLAN_APPROVED",
+        "PLAN_REJECTED",
+        "PLAN_MODIFIED",
+        "EXECUTION_BLOCKED",
+        "PLAN_EXECUTED",
+        "REPORT_GENERATED"
+      ],
+      "title": "Event",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "ts": {
+      "description": "UTC, naive ISO-8601.",
+      "examples": [
+        "2026-12-03T14:30:51.123456"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+      "title": "Ts",
+      "type": "string",
+      "x-timezone": "UTC, naive (no offset)"
+    }
+  },
+  "required": [
+    "id",
+    "ts",
+    "actor",
+    "event",
+    "entity_type",
+    "entity_id",
+    "details"
+  ],
+  "title": "AuditEntry",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

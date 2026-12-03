@@ -1,0 +1,20 @@
+{
+  "$id": "ExecuteIn.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Body of POST /api/plans/{plan_id}/execute.",
+  "properties": {
+    "actor": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Actor",
+      "type": "string"
+    }
+  },
+  "required": [
+    "actor"
+  ],
+  "title": "ExecuteIn",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

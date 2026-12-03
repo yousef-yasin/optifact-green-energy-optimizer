@@ -16,7 +16,10 @@ cd backend; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 
 Open http://127.0.0.1:8010 (backend serves the built UI). Dev UI: `cd frontend; npm run dev` → http://localhost:5173.
 
 - Full scripted demo (needs running API): `backend\.venv\Scripts\python.exe scripts\run_demo.py`
-- Tests: `backend\.venv\Scripts\python.exe -m pytest` (from repo root)
+- Tests (install dev deps once: `backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt`):
+  `backend\.venv\Scripts\python.exe -m pytest` (from repo root)
 - API docs: http://127.0.0.1:8010/docs
+- API contract (OpenAPI + JSON Schemas, generated from `backend/app/schemas.py`): see [`contracts/README.md`](contracts/README.md).
+  Regenerate with `backend\.venv\Scripts\python.exe scripts\export_contracts.py`, verify with `--check`.
 
 Port 8010 is used because 8000 is commonly taken. Optional LLM: `ollama pull qwen3:4b`; without it a deterministic explanation is used.

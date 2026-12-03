@@ -1,0 +1,20 @@
+{
+  "$id": "ErrorResponse.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Error body for every 4xx/5xx raised by the application (FastAPI ``HTTPException`` format).",
+  "properties": {
+    "detail": {
+      "description": "Human-readable reason for the error.",
+      "title": "Detail",
+      "type": "string"
+    }
+  },
+  "required": [
+    "detail"
+  ],
+  "title": "ErrorResponse",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

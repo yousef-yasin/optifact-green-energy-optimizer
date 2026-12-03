@@ -1,0 +1,35 @@
+{
+  "$id": "ExecuteResponse.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "dispatched_operations": {
+      "description": "Operations in the dispatch list [count]",
+      "title": "Dispatched Operations",
+      "type": "integer",
+      "x-unit": "count"
+    },
+    "execution_id": {
+      "examples": [
+        "EXE-1a2b3c4d5e"
+      ],
+      "pattern": "^EXE-[0-9a-f]{10}$",
+      "title": "Execution Id",
+      "type": "string"
+    },
+    "plan_status": {
+      "const": "EXECUTED",
+      "title": "Plan Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "execution_id",
+    "dispatched_operations",
+    "plan_status"
+  ],
+  "title": "ExecuteResponse",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

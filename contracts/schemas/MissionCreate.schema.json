@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "Scenario": {
+      "properties": {
+        "deadline_shift_hours": {
+          "default": 0.0,
+          "maximum": 48,
+          "minimum": -48,
+          "title": "Deadline Shift Hours",
+          "type": "number"
+        },
+        "demand_multiplier": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "maximum": 3,
+          "title": "Demand Multiplier",
+          "type": "number"
+        },
+        "enforce_material_constraints": {
+          "default": true,
+          "title": "Enforce Material Constraints",
+          "type": "boolean"
+        }
+      },
+      "title": "Scenario",
+      "type": "object"
+    },
+    "Weights": {
+      "description": "Integer priority weights (0-10) for the scalarised objective.",
+      "properties": {
+        "cost": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Cost",
+          "type": "integer"
+        },
+        "energy": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Energy",
+          "type": "integer"
+        },
+        "peak": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Peak",
+          "type": "integer"
+        },
+        "waste": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Waste",
+          "type": "integer"
+        }
+      },
+      "title": "Weights",
+      "type": "object"
+    }
+  },
+  "$id": "MissionCreate.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Body of POST /api/missions: a mission configuration plus run options.",
+  "properties": {
+    "created_by": {
+      "default": "planner",
+      "maxLength": 100,
+      "title": "Created By",
+      "type": "string"
+    },
+    "dataset_id": {
+      "default": "demo-plastics-plant",
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "name": {
+      "default": "Green optimization mission",
+      "title": "Name",
+      "type": "string"
+    },
+    "run_async": {
+      "default": true,
+      "title": "Run Async",
+      "type": "boolean"
+    },
+    "scenario": {
+      "$ref": "#/$defs/Scenario",
+      "default": {
+        "deadline_shift_hours": 0.0,
+        "demand_multiplier": 1.0,
+        "enforce_material_constraints": true
+      }
+    },
+    "time_limit_s": {
+      "default": 30.0,
+      "maximum": 600,
+      "minimum": 1,
+      "title": "Time Limit S",
+      "type": "number"
+    },
+    "weights": {
+      "$ref": "#/$defs/Weights",
+      "default": {
+        "cost": 5,
+        "energy": 5,
+        "peak": 3,
+        "waste": 5
+      }
+    },
+    "workers": {
+      "default": 8,
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Workers",
+      "type": "integer"
+    }
+  },
+  "title": "MissionCreate",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

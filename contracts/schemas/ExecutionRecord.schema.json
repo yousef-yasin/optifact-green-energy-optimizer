@@ -1,0 +1,626 @@
+{
+  "$defs": {
+    "Co2eEstimate": {
+      "additionalProperties": false,
+      "description": "Only present when a documented grid emission factor is configured.",
+      "properties": {
+        "factor_kg_per_kwh": {
+          "description": "Grid emission factor used [kg CO2e/kWh]",
+          "title": "Factor Kg Per Kwh",
+          "type": "number",
+          "x-unit": "kg CO2e/kWh"
+        },
+        "kg": {
+          "description": "Estimated emissions [kg CO2e]",
+          "title": "Kg",
+          "type": "number",
+          "x-unit": "kg CO2e"
+        },
+        "source": {
+          "description": "Documented source of the emission factor.",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kg",
+        "factor_kg_per_kwh",
+        "source"
+      ],
+      "title": "Co2eEstimate",
+      "type": "object"
+    },
+    "Comparison": {
+      "additionalProperties": false,
+      "description": "Plan KPIs versus the EDD baseline.",
+      "properties": {
+        "cost_decomposition": {
+          "$ref": "#/$defs/CostDecomposition"
+        },
+        "kwh_decomposition": {
+          "$ref": "#/$defs/KwhDecomposition"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ComparisonRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "waste_decomposition": {
+          "$ref": "#/$defs/WasteDecomposition"
+        }
+      },
+      "required": [
+        "rows",
+        "kwh_decomposition",
+        "cost_decomposition",
+        "waste_decomposition"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "ComparisonRow": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "Baseline value, in `unit`.",
+          "title": "Baseline"
+        },
+        "delta": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "optimized - baseline, in `unit`.",
+          "title": "Delta"
+        },
+        "delta_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relative change; null when the baseline is 0 [%]",
+          "title": "Delta Pct",
+          "x-unit": "%"
+        },
+        "key": {
+          "description": "KPI key, e.g. 'total_kwh'.",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "optimized": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "Plan value, in `unit`.",
+          "title": "Optimized"
+        },
+        "unit": {
+          "description": "Unit of baseline / optimized / delta.",
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "unit",
+        "baseline",
+        "optimized",
+        "delta",
+        "delta_pct"
+      ],
+      "title": "ComparisonRow",
+      "type": "object"
+    },
+    "CostDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "from_energy_volume_jod": {
+          "description": "Cost change due to kWh volume at baseline average price [JOD]",
+          "title": "From Energy Volume Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "from_tariff_timing_jod": {
+          "description": "Cost change due to the average price paid [JOD]",
+          "title": "From Tariff Timing Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "total_delta_jod": {
+          "description": "Total electricity cost change [JOD]",
+          "title": "Total Delta Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        }
+      },
+      "required": [
+        "from_energy_volume_jod",
+        "from_tariff_timing_jod",
+        "total_delta_jod"
+      ],
+      "title": "CostDecomposition",
+      "type": "object"
+    },
+    "DispatchItem": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "description": "Plant-local naive ISO-8601 (horizon_start + end slot).",
+          "examples": [
+            "2026-01-05T06:15:00"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+          "title": "End",
+          "type": "string",
+          "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "op_id": {
+          "title": "Op Id",
+          "type": "string"
+        },
+        "product_id": {
+          "title": "Product Id",
+          "type": "string"
+        },
+        "quantity": {
+          "description": "Units to process [units]",
+          "title": "Quantity",
+          "type": "integer",
+          "x-unit": "units"
+        },
+        "start": {
+          "description": "Plant-local naive ISO-8601 (horizon_start + start slot).",
+          "examples": [
+            "2026-01-05T06:15:00"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+          "title": "Start",
+          "type": "string",
+          "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+        }
+      },
+      "required": [
+        "op_id",
+        "machine_id",
+        "product_id",
+        "quantity",
+        "start",
+        "end"
+      ],
+      "title": "DispatchItem",
+      "type": "object"
+    },
+    "ExecutionImpact": {
+      "additionalProperties": false,
+      "properties": {
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Comparison"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "plan_kpis": {
+          "$ref": "#/$defs/KpiSummary"
+        },
+        "simulated": {
+          "const": true,
+          "description": "Execution is always simulated in this prototype.",
+          "title": "Simulated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "simulated",
+        "plan_kpis",
+        "comparison",
+        "note"
+      ],
+      "title": "ExecutionImpact",
+      "type": "object"
+    },
+    "KpiSummary": {
+      "additionalProperties": false,
+      "description": "Plan KPIs without the hourly profile (used in overviews and execution impact).",
+      "properties": {
+        "avg_price_jod_per_kwh": {
+          "description": "Average paid price; 0 when no energy is used [JOD/kWh]",
+          "title": "Avg Price Jod Per Kwh",
+          "type": "number",
+          "x-unit": "JOD/kWh"
+        },
+        "changeover_count": {
+          "description": "Changeovers that take machine time [count]",
+          "title": "Changeover Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "changeover_hours": {
+          "description": "Machine time spent in changeovers [h]",
+          "title": "Changeover Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "changeover_kwh": {
+          "description": "Electricity of changeovers [kWh]",
+          "title": "Changeover Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "co2e": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Co2eEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null unless a documented emission factor is configured."
+        },
+        "co2e_status": {
+          "description": "Why CO2e is or is not reported.",
+          "title": "Co2E Status",
+          "type": "string"
+        },
+        "electricity_cost_jod": {
+          "description": "Electricity cost at slot-exact time-of-use prices [JOD]",
+          "title": "Electricity Cost Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "energy_intensity_kwh_per_1000_units": {
+          "description": "Total energy per 1000 finished units [kWh/1000 units]",
+          "title": "Energy Intensity Kwh Per 1000 Units",
+          "type": "number",
+          "x-unit": "kWh/1000 units"
+        },
+        "energy_intensity_kwh_per_kg": {
+          "description": "Total energy per kg good output [kWh/kg]",
+          "title": "Energy Intensity Kwh Per Kg",
+          "type": "number",
+          "x-unit": "kWh/kg"
+        },
+        "good_output_kg": {
+          "description": "Mass of finished good units [kg]",
+          "title": "Good Output Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "horizon_hours": {
+          "description": "Planning horizon length [h]",
+          "title": "Horizon Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "late_orders": {
+          "items": {
+            "$ref": "#/$defs/LateOrder"
+          },
+          "title": "Late Orders",
+          "type": "array"
+        },
+        "machine_kwh": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Energy per machine id [kWh]",
+          "title": "Machine Kwh",
+          "type": "object",
+          "x-unit": "kWh"
+        },
+        "machine_utilization_pct": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Busy share of the horizon per machine id [%]",
+          "title": "Machine Utilization Pct",
+          "type": "object",
+          "x-unit": "%"
+        },
+        "makespan_hours": {
+          "description": "End of the last operation, from horizon start [h]",
+          "title": "Makespan Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "material_yield_pct": {
+          "description": "good / (good + waste) [%]",
+          "title": "Material Yield Pct",
+          "type": "number",
+          "x-unit": "%"
+        },
+        "max_demand_kw": {
+          "description": "Maximum average demand over one slot [kW]",
+          "title": "Max Demand Kw",
+          "type": "number",
+          "x-unit": "kW"
+        },
+        "off_peak_kwh": {
+          "description": "Energy in OFF_PEAK tariff periods [kWh]",
+          "title": "Off Peak Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "orders_on_time": {
+          "description": "Orders finished by their due time [count]",
+          "title": "Orders On Time",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "orders_total": {
+          "description": "Orders in the plan [count]",
+          "title": "Orders Total",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "peak_kwh": {
+          "description": "Energy in PEAK tariff periods [kWh]",
+          "title": "Peak Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "peak_share_pct": {
+          "description": "Share of energy drawn in PEAK periods [%]",
+          "title": "Peak Share Pct",
+          "type": "number",
+          "x-unit": "%"
+        },
+        "process_kwh": {
+          "description": "Electricity of production operations [kWh]",
+          "title": "Process Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "purge_kg": {
+          "description": "Changeover purge material [kg]",
+          "title": "Purge Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "scrap_kg": {
+          "description": "Process scrap [kg]",
+          "title": "Scrap Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "shoulder_kwh": {
+          "description": "Energy in SHOULDER tariff periods [kWh]",
+          "title": "Shoulder Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "total_kwh": {
+          "description": "Total electricity (process + changeovers) [kWh]",
+          "title": "Total Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "units_finished": {
+          "description": "Units completed through finishing [units]",
+          "title": "Units Finished",
+          "type": "integer",
+          "x-unit": "units"
+        },
+        "waste_kg": {
+          "description": "Scrap + changeover purge [kg]",
+          "title": "Waste Kg",
+          "type": "number",
+          "x-unit": "kg"
+        }
+      },
+      "required": [
+        "total_kwh",
+        "process_kwh",
+        "changeover_kwh",
+        "electricity_cost_jod",
+        "avg_price_jod_per_kwh",
+        "peak_kwh",
+        "shoulder_kwh",
+        "off_peak_kwh",
+        "peak_share_pct",
+        "max_demand_kw",
+        "waste_kg",
+        "scrap_kg",
+        "purge_kg",
+        "good_output_kg",
+        "units_finished",
+        "material_yield_pct",
+        "energy_intensity_kwh_per_kg",
+        "energy_intensity_kwh_per_1000_units",
+        "changeover_count",
+        "changeover_hours",
+        "makespan_hours",
+        "late_orders",
+        "orders_on_time",
+        "orders_total",
+        "machine_kwh",
+        "machine_utilization_pct",
+        "horizon_hours",
+        "co2e",
+        "co2e_status"
+      ],
+      "title": "KpiSummary",
+      "type": "object"
+    },
+    "KwhDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "changeover_kwh_delta": {
+          "description": "Change in changeover energy [kWh]",
+          "title": "Changeover Kwh Delta",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "process_kwh_delta": {
+          "description": "Change in process energy [kWh]",
+          "title": "Process Kwh Delta",
+          "type": "number",
+          "x-unit": "kWh"
+        }
+      },
+      "required": [
+        "process_kwh_delta",
+        "changeover_kwh_delta"
+      ],
+      "title": "KwhDecomposition",
+      "type": "object"
+    },
+    "LateOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "late_hours": {
+          "description": "Lateness beyond the due time [h]",
+          "title": "Late Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "late_hours"
+      ],
+      "title": "LateOrder",
+      "type": "object"
+    },
+    "WasteDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "purge_kg_delta": {
+          "description": "Change in purge [kg]",
+          "title": "Purge Kg Delta",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "scrap_kg_delta": {
+          "description": "Change in scrap [kg]",
+          "title": "Scrap Kg Delta",
+          "type": "number",
+          "x-unit": "kg"
+        }
+      },
+      "required": [
+        "scrap_kg_delta",
+        "purge_kg_delta"
+      ],
+      "title": "WasteDecomposition",
+      "type": "object"
+    }
+  },
+  "$id": "ExecutionRecord.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Execution record as listed by GET /api/executions.",
+  "properties": {
+    "created_at": {
+      "description": "UTC, naive ISO-8601.",
+      "examples": [
+        "2026-12-03T14:30:51.123456"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+      "title": "Created At",
+      "type": "string",
+      "x-timezone": "UTC, naive (no offset)"
+    },
+    "dispatch_list": {
+      "items": {
+        "$ref": "#/$defs/DispatchItem"
+      },
+      "title": "Dispatch List",
+      "type": "array"
+    },
+    "id": {
+      "examples": [
+        "EXE-1a2b3c4d5e"
+      ],
+      "pattern": "^EXE-[0-9a-f]{10}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "impact": {
+      "$ref": "#/$defs/ExecutionImpact"
+    },
+    "mission_id": {
+      "examples": [
+        "MSN-1a2b3c4d5e"
+      ],
+      "pattern": "^MSN-[0-9a-f]{10}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
+    "plan_id": {
+      "examples": [
+        "PLN-1a2b3c4d5e"
+      ],
+      "pattern": "^PLN-[0-9a-f]{10}$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "released_by": {
+      "title": "Released By",
+      "type": "string"
+    },
+    "status": {
+      "const": "RELEASED_SIMULATED",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "plan_id",
+    "mission_id",
+    "released_by",
+    "status",
+    "created_at",
+    "impact",
+    "dispatch_list"
+  ],
+  "title": "ExecutionRecord",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

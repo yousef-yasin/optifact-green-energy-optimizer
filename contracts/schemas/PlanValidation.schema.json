@@ -1,0 +1,271 @@
+{
+  "$defs": {
+    "ConstraintCheck": {
+      "additionalProperties": false,
+      "description": "Result of one independent check (C1-C10).",
+      "properties": {
+        "checked": {
+          "description": "Items examined [count]",
+          "title": "Checked",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "id": {
+          "description": "Check id, e.g. 'C4'.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "violation_count": {
+          "description": "Total violations (may exceed the listed messages) [count]",
+          "title": "Violation Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "violations": {
+          "description": "Up to 50 violation messages.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "passed",
+        "checked",
+        "violations",
+        "violation_count"
+      ],
+      "title": "ConstraintCheck",
+      "type": "object"
+    },
+    "ObjectiveCheck": {
+      "additionalProperties": false,
+      "description": "C11: solver objective reproduced from the schedule.",
+      "properties": {
+        "checked": {
+          "description": "Items examined [count]",
+          "title": "Checked",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "detail": {
+          "$ref": "#/$defs/ObjectiveReconciliation"
+        },
+        "id": {
+          "description": "Check id, e.g. 'C4'.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "violation_count": {
+          "description": "Total violations (may exceed the listed messages) [count]",
+          "title": "Violation Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "violations": {
+          "description": "Up to 50 violation messages.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "passed",
+        "checked",
+        "violations",
+        "violation_count",
+        "detail"
+      ],
+      "title": "ObjectiveCheck",
+      "type": "object"
+    },
+    "ObjectiveReconciliation": {
+      "additionalProperties": false,
+      "description": "CP-SAT objective recomputed from the schedule (fils-equivalent integer terms).",
+      "properties": {
+        "changeover_terms": {
+          "description": "Changeover energy, purge and cost terms [fils-eq]",
+          "title": "Changeover Terms",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        },
+        "machine_terms": {
+          "description": "Energy and scrap terms of machine choices [fils-eq]",
+          "title": "Machine Terms",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        },
+        "timing_terms": {
+          "description": "Time-of-use cost and peak terms [fils-eq]",
+          "title": "Timing Terms",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        },
+        "total": {
+          "description": "Objective total [fils-eq]",
+          "title": "Total",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        }
+      },
+      "required": [
+        "timing_terms",
+        "machine_terms",
+        "changeover_terms",
+        "total"
+      ],
+      "title": "ObjectiveReconciliation",
+      "type": "object"
+    },
+    "SolverStatusCheck": {
+      "additionalProperties": false,
+      "description": "C12: solver status claim consistent with the proven bound.",
+      "properties": {
+        "checked": {
+          "description": "Items examined [count]",
+          "title": "Checked",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "detail": {
+          "$ref": "#/$defs/SolverStatusClaim"
+        },
+        "id": {
+          "description": "Check id, e.g. 'C4'.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "violation_count": {
+          "description": "Total violations (may exceed the listed messages) [count]",
+          "title": "Violation Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "violations": {
+          "description": "Up to 50 violation messages.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "passed",
+        "checked",
+        "violations",
+        "violation_count",
+        "detail"
+      ],
+      "title": "SolverStatusCheck",
+      "type": "object"
+    },
+    "SolverStatusClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "consistent": {
+          "title": "Consistent",
+          "type": "boolean"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OPTIMAL",
+            "FEASIBLE",
+            "INFEASIBLE",
+            "UNKNOWN",
+            "MODEL_INVALID"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "consistent",
+        "note"
+      ],
+      "title": "SolverStatusClaim",
+      "type": "object"
+    }
+  },
+  "$id": "PlanValidation.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "checks": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ConstraintCheck"
+          },
+          {
+            "$ref": "#/$defs/ObjectiveCheck"
+          },
+          {
+            "$ref": "#/$defs/SolverStatusCheck"
+          }
+        ]
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "passed": {
+      "description": "True only when every check passed.",
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "passed",
+    "checks",
+    "summary"
+  ],
+  "title": "PlanValidation",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

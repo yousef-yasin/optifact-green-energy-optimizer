@@ -1,0 +1,230 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "ToolCallTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "description": "Tool arguments (long lists/strings truncated for readability).",
+          "title": "Arguments",
+          "type": "object"
+        },
+        "duration_ms": {
+          "description": "Tool duration [ms]",
+          "title": "Duration Ms",
+          "type": "integer",
+          "x-unit": "ms"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tool result (truncated like arguments); null when the tool raised.",
+          "title": "Result"
+        },
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "OK",
+            "ERROR"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "tool",
+        "arguments",
+        "result",
+        "status",
+        "duration_ms",
+        "error"
+      ],
+      "title": "ToolCallTrace",
+      "type": "object"
+    }
+  },
+  "$id": "AgentRunTrace.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "agent": {
+      "enum": [
+        "Factory Intelligence Agent",
+        "Data Quality Agent",
+        "Energy Intelligence Agent",
+        "Production Planning Agent",
+        "Optimization Agent",
+        "Independent Validation Agent",
+        "Decision Explanation Agent",
+        "Human Approval Controller"
+      ],
+      "title": "Agent",
+      "type": "string"
+    },
+    "duration_ms": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Run duration [ms]",
+      "title": "Duration Ms",
+      "x-unit": "ms"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "examples": [
+            "2026-12-03T14:30:51.123456"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+          "type": "string",
+          "x-timezone": "UTC, naive (no offset)"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "UTC, naive ISO-8601.",
+      "title": "Finished At"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Agent-specific output (truncated); null while running.",
+      "title": "Output"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "seq": {
+      "title": "Seq",
+      "type": "integer"
+    },
+    "started_at": {
+      "anyOf": [
+        {
+          "examples": [
+            "2026-12-03T14:30:51.123456"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+          "type": "string",
+          "x-timezone": "UTC, naive (no offset)"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "UTC, naive ISO-8601.",
+      "title": "Started At"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "RUNNING",
+        "COMPLETED",
+        "WARNING",
+        "BLOCKED",
+        "FAILED",
+        "SKIPPED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Summary"
+    },
+    "tool_calls": {
+      "items": {
+        "$ref": "#/$defs/ToolCallTrace"
+      },
+      "title": "Tool Calls",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "seq",
+    "agent",
+    "role",
+    "status",
+    "summary",
+    "error",
+    "output",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "tool_calls"
+  ],
+  "title": "AgentRunTrace",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

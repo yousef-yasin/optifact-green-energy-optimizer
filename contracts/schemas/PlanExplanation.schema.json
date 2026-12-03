@@ -1,0 +1,389 @@
+{
+  "$defs": {
+    "AppliedModification": {
+      "additionalProperties": false,
+      "description": "Edit applied by a human to produce a MODIFIED plan.",
+      "properties": {
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "op_id": {
+          "title": "Op Id",
+          "type": "string"
+        },
+        "start_slot": {
+          "description": "Resulting start slot [slot]",
+          "title": "Start Slot",
+          "type": "integer",
+          "x-unit": "slot"
+        }
+      },
+      "required": [
+        "op_id",
+        "machine_id",
+        "start_slot"
+      ],
+      "title": "AppliedModification",
+      "type": "object"
+    },
+    "Comparison": {
+      "additionalProperties": false,
+      "description": "Plan KPIs versus the EDD baseline.",
+      "properties": {
+        "cost_decomposition": {
+          "$ref": "#/$defs/CostDecomposition"
+        },
+        "kwh_decomposition": {
+          "$ref": "#/$defs/KwhDecomposition"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ComparisonRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "waste_decomposition": {
+          "$ref": "#/$defs/WasteDecomposition"
+        }
+      },
+      "required": [
+        "rows",
+        "kwh_decomposition",
+        "cost_decomposition",
+        "waste_decomposition"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "ComparisonRow": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "Baseline value, in `unit`.",
+          "title": "Baseline"
+        },
+        "delta": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "optimized - baseline, in `unit`.",
+          "title": "Delta"
+        },
+        "delta_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relative change; null when the baseline is 0 [%]",
+          "title": "Delta Pct",
+          "x-unit": "%"
+        },
+        "key": {
+          "description": "KPI key, e.g. 'total_kwh'.",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "optimized": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "Plan value, in `unit`.",
+          "title": "Optimized"
+        },
+        "unit": {
+          "description": "Unit of baseline / optimized / delta.",
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "unit",
+        "baseline",
+        "optimized",
+        "delta",
+        "delta_pct"
+      ],
+      "title": "ComparisonRow",
+      "type": "object"
+    },
+    "CostDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "from_energy_volume_jod": {
+          "description": "Cost change due to kWh volume at baseline average price [JOD]",
+          "title": "From Energy Volume Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "from_tariff_timing_jod": {
+          "description": "Cost change due to the average price paid [JOD]",
+          "title": "From Tariff Timing Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "total_delta_jod": {
+          "description": "Total electricity cost change [JOD]",
+          "title": "Total Delta Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        }
+      },
+      "required": [
+        "from_energy_volume_jod",
+        "from_tariff_timing_jod",
+        "total_delta_jod"
+      ],
+      "title": "CostDecomposition",
+      "type": "object"
+    },
+    "KwhDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "changeover_kwh_delta": {
+          "description": "Change in changeover energy [kWh]",
+          "title": "Changeover Kwh Delta",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "process_kwh_delta": {
+          "description": "Change in process energy [kWh]",
+          "title": "Process Kwh Delta",
+          "type": "number",
+          "x-unit": "kWh"
+        }
+      },
+      "required": [
+        "process_kwh_delta",
+        "changeover_kwh_delta"
+      ],
+      "title": "KwhDecomposition",
+      "type": "object"
+    },
+    "ModifiedPlanExplanation": {
+      "additionalProperties": false,
+      "description": "Explanation stored with a MODIFIED (human-edited) plan.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/AppliedModification"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Comparison"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "const": "deterministic",
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "source",
+        "comparison",
+        "changes"
+      ],
+      "title": "ModifiedPlanExplanation",
+      "type": "object"
+    },
+    "OptimizedPlanExplanation": {
+      "additionalProperties": false,
+      "description": "Explanation stored with an OPTIMIZED plan.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/PlanChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Comparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when no valid baseline exists."
+        },
+        "deterministic_text": {
+          "description": "Number-exact narrative computed without an LLM.",
+          "title": "Deterministic Text",
+          "type": "string"
+        },
+        "llm_detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Llm Detail"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "LLM model used, if any.",
+          "title": "Model"
+        },
+        "source": {
+          "enum": [
+            "deterministic",
+            "llm"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "description": "Narrative shown to users (LLM phrasing only if it passed numeric grounding).",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deterministic_text",
+        "text",
+        "source",
+        "model",
+        "llm_detail",
+        "comparison",
+        "changes"
+      ],
+      "title": "OptimizedPlanExplanation",
+      "type": "object"
+    },
+    "PlanChange": {
+      "additionalProperties": false,
+      "description": "Operation moved by the optimizer relative to the baseline.",
+      "properties": {
+        "baseline_machine": {
+          "title": "Baseline Machine",
+          "type": "string"
+        },
+        "baseline_start_h": {
+          "description": "Baseline start [h]",
+          "title": "Baseline Start H",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "machine_changed": {
+          "title": "Machine Changed",
+          "type": "boolean"
+        },
+        "op": {
+          "title": "Op",
+          "type": "string"
+        },
+        "optimized_machine": {
+          "title": "Optimized Machine",
+          "type": "string"
+        },
+        "optimized_start_h": {
+          "description": "Optimized start [h]",
+          "title": "Optimized Start H",
+          "type": "number",
+          "x-unit": "h"
+        }
+      },
+      "required": [
+        "op",
+        "baseline_machine",
+        "optimized_machine",
+        "baseline_start_h",
+        "optimized_start_h",
+        "machine_changed"
+      ],
+      "title": "PlanChange",
+      "type": "object"
+    },
+    "WasteDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "purge_kg_delta": {
+          "description": "Change in purge [kg]",
+          "title": "Purge Kg Delta",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "scrap_kg_delta": {
+          "description": "Change in scrap [kg]",
+          "title": "Scrap Kg Delta",
+          "type": "number",
+          "x-unit": "kg"
+        }
+      },
+      "required": [
+        "scrap_kg_delta",
+        "purge_kg_delta"
+      ],
+      "title": "WasteDecomposition",
+      "type": "object"
+    }
+  },
+  "$id": "PlanExplanation.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/OptimizedPlanExplanation"
+    },
+    {
+      "$ref": "#/$defs/ModifiedPlanExplanation"
+    }
+  ],
+  "title": "PlanExplanation",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

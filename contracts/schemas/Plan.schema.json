@@ -1,0 +1,1479 @@
+{
+  "$defs": {
+    "AppliedModification": {
+      "additionalProperties": false,
+      "description": "Edit applied by a human to produce a MODIFIED plan.",
+      "properties": {
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "op_id": {
+          "title": "Op Id",
+          "type": "string"
+        },
+        "start_slot": {
+          "description": "Resulting start slot [slot]",
+          "title": "Start Slot",
+          "type": "integer",
+          "x-unit": "slot"
+        }
+      },
+      "required": [
+        "op_id",
+        "machine_id",
+        "start_slot"
+      ],
+      "title": "AppliedModification",
+      "type": "object"
+    },
+    "Co2eEstimate": {
+      "additionalProperties": false,
+      "description": "Only present when a documented grid emission factor is configured.",
+      "properties": {
+        "factor_kg_per_kwh": {
+          "description": "Grid emission factor used [kg CO2e/kWh]",
+          "title": "Factor Kg Per Kwh",
+          "type": "number",
+          "x-unit": "kg CO2e/kWh"
+        },
+        "kg": {
+          "description": "Estimated emissions [kg CO2e]",
+          "title": "Kg",
+          "type": "number",
+          "x-unit": "kg CO2e"
+        },
+        "source": {
+          "description": "Documented source of the emission factor.",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kg",
+        "factor_kg_per_kwh",
+        "source"
+      ],
+      "title": "Co2eEstimate",
+      "type": "object"
+    },
+    "Comparison": {
+      "additionalProperties": false,
+      "description": "Plan KPIs versus the EDD baseline.",
+      "properties": {
+        "cost_decomposition": {
+          "$ref": "#/$defs/CostDecomposition"
+        },
+        "kwh_decomposition": {
+          "$ref": "#/$defs/KwhDecomposition"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ComparisonRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "waste_decomposition": {
+          "$ref": "#/$defs/WasteDecomposition"
+        }
+      },
+      "required": [
+        "rows",
+        "kwh_decomposition",
+        "cost_decomposition",
+        "waste_decomposition"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "ComparisonRow": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "Baseline value, in `unit`.",
+          "title": "Baseline"
+        },
+        "delta": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "optimized - baseline, in `unit`.",
+          "title": "Delta"
+        },
+        "delta_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relative change; null when the baseline is 0 [%]",
+          "title": "Delta Pct",
+          "x-unit": "%"
+        },
+        "key": {
+          "description": "KPI key, e.g. 'total_kwh'.",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "optimized": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "Plan value, in `unit`.",
+          "title": "Optimized"
+        },
+        "unit": {
+          "description": "Unit of baseline / optimized / delta.",
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "unit",
+        "baseline",
+        "optimized",
+        "delta",
+        "delta_pct"
+      ],
+      "title": "ComparisonRow",
+      "type": "object"
+    },
+    "ConstraintCheck": {
+      "additionalProperties": false,
+      "description": "Result of one independent check (C1-C10).",
+      "properties": {
+        "checked": {
+          "description": "Items examined [count]",
+          "title": "Checked",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "id": {
+          "description": "Check id, e.g. 'C4'.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "violation_count": {
+          "description": "Total violations (may exceed the listed messages) [count]",
+          "title": "Violation Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "violations": {
+          "description": "Up to 50 violation messages.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "passed",
+        "checked",
+        "violations",
+        "violation_count"
+      ],
+      "title": "ConstraintCheck",
+      "type": "object"
+    },
+    "CostDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "from_energy_volume_jod": {
+          "description": "Cost change due to kWh volume at baseline average price [JOD]",
+          "title": "From Energy Volume Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "from_tariff_timing_jod": {
+          "description": "Cost change due to the average price paid [JOD]",
+          "title": "From Tariff Timing Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "total_delta_jod": {
+          "description": "Total electricity cost change [JOD]",
+          "title": "Total Delta Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        }
+      },
+      "required": [
+        "from_energy_volume_jod",
+        "from_tariff_timing_jod",
+        "total_delta_jod"
+      ],
+      "title": "CostDecomposition",
+      "type": "object"
+    },
+    "HourlyEnergy": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "description": "Tariff band at the start of the hour.",
+          "enum": [
+            "PEAK",
+            "SHOULDER",
+            "OFF_PEAK"
+          ],
+          "title": "Band",
+          "type": "string"
+        },
+        "cost_jod": {
+          "description": "Electricity cost of this hour [JOD]",
+          "title": "Cost Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "hour": {
+          "description": "Hour index from horizon start [h]",
+          "title": "Hour",
+          "type": "integer",
+          "x-unit": "h"
+        },
+        "kwh": {
+          "description": "Energy drawn in this hour [kWh]",
+          "title": "Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "price": {
+          "description": "Price at the start of the hour [JOD/kWh]",
+          "title": "Price",
+          "type": "number",
+          "x-unit": "JOD/kWh"
+        }
+      },
+      "required": [
+        "hour",
+        "kwh",
+        "band",
+        "price",
+        "cost_jod"
+      ],
+      "title": "HourlyEnergy",
+      "type": "object"
+    },
+    "Kpis": {
+      "additionalProperties": false,
+      "description": "Full plan KPIs including the hourly energy profile.",
+      "properties": {
+        "avg_price_jod_per_kwh": {
+          "description": "Average paid price; 0 when no energy is used [JOD/kWh]",
+          "title": "Avg Price Jod Per Kwh",
+          "type": "number",
+          "x-unit": "JOD/kWh"
+        },
+        "changeover_count": {
+          "description": "Changeovers that take machine time [count]",
+          "title": "Changeover Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "changeover_hours": {
+          "description": "Machine time spent in changeovers [h]",
+          "title": "Changeover Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "changeover_kwh": {
+          "description": "Electricity of changeovers [kWh]",
+          "title": "Changeover Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "co2e": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Co2eEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null unless a documented emission factor is configured."
+        },
+        "co2e_status": {
+          "description": "Why CO2e is or is not reported.",
+          "title": "Co2E Status",
+          "type": "string"
+        },
+        "electricity_cost_jod": {
+          "description": "Electricity cost at slot-exact time-of-use prices [JOD]",
+          "title": "Electricity Cost Jod",
+          "type": "number",
+          "x-unit": "JOD"
+        },
+        "energy_intensity_kwh_per_1000_units": {
+          "description": "Total energy per 1000 finished units [kWh/1000 units]",
+          "title": "Energy Intensity Kwh Per 1000 Units",
+          "type": "number",
+          "x-unit": "kWh/1000 units"
+        },
+        "energy_intensity_kwh_per_kg": {
+          "description": "Total energy per kg good output [kWh/kg]",
+          "title": "Energy Intensity Kwh Per Kg",
+          "type": "number",
+          "x-unit": "kWh/kg"
+        },
+        "good_output_kg": {
+          "description": "Mass of finished good units [kg]",
+          "title": "Good Output Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "horizon_hours": {
+          "description": "Planning horizon length [h]",
+          "title": "Horizon Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "hourly_profile": {
+          "items": {
+            "$ref": "#/$defs/HourlyEnergy"
+          },
+          "title": "Hourly Profile",
+          "type": "array"
+        },
+        "late_orders": {
+          "items": {
+            "$ref": "#/$defs/LateOrder"
+          },
+          "title": "Late Orders",
+          "type": "array"
+        },
+        "machine_kwh": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Energy per machine id [kWh]",
+          "title": "Machine Kwh",
+          "type": "object",
+          "x-unit": "kWh"
+        },
+        "machine_utilization_pct": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Busy share of the horizon per machine id [%]",
+          "title": "Machine Utilization Pct",
+          "type": "object",
+          "x-unit": "%"
+        },
+        "makespan_hours": {
+          "description": "End of the last operation, from horizon start [h]",
+          "title": "Makespan Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "material_yield_pct": {
+          "description": "good / (good + waste) [%]",
+          "title": "Material Yield Pct",
+          "type": "number",
+          "x-unit": "%"
+        },
+        "max_demand_kw": {
+          "description": "Maximum average demand over one slot [kW]",
+          "title": "Max Demand Kw",
+          "type": "number",
+          "x-unit": "kW"
+        },
+        "off_peak_kwh": {
+          "description": "Energy in OFF_PEAK tariff periods [kWh]",
+          "title": "Off Peak Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "orders_on_time": {
+          "description": "Orders finished by their due time [count]",
+          "title": "Orders On Time",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "orders_total": {
+          "description": "Orders in the plan [count]",
+          "title": "Orders Total",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "peak_kwh": {
+          "description": "Energy in PEAK tariff periods [kWh]",
+          "title": "Peak Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "peak_share_pct": {
+          "description": "Share of energy drawn in PEAK periods [%]",
+          "title": "Peak Share Pct",
+          "type": "number",
+          "x-unit": "%"
+        },
+        "process_kwh": {
+          "description": "Electricity of production operations [kWh]",
+          "title": "Process Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "purge_kg": {
+          "description": "Changeover purge material [kg]",
+          "title": "Purge Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "scrap_kg": {
+          "description": "Process scrap [kg]",
+          "title": "Scrap Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "shoulder_kwh": {
+          "description": "Energy in SHOULDER tariff periods [kWh]",
+          "title": "Shoulder Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "total_kwh": {
+          "description": "Total electricity (process + changeovers) [kWh]",
+          "title": "Total Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "units_finished": {
+          "description": "Units completed through finishing [units]",
+          "title": "Units Finished",
+          "type": "integer",
+          "x-unit": "units"
+        },
+        "waste_kg": {
+          "description": "Scrap + changeover purge [kg]",
+          "title": "Waste Kg",
+          "type": "number",
+          "x-unit": "kg"
+        }
+      },
+      "required": [
+        "total_kwh",
+        "process_kwh",
+        "changeover_kwh",
+        "electricity_cost_jod",
+        "avg_price_jod_per_kwh",
+        "peak_kwh",
+        "shoulder_kwh",
+        "off_peak_kwh",
+        "peak_share_pct",
+        "max_demand_kw",
+        "waste_kg",
+        "scrap_kg",
+        "purge_kg",
+        "good_output_kg",
+        "units_finished",
+        "material_yield_pct",
+        "energy_intensity_kwh_per_kg",
+        "energy_intensity_kwh_per_1000_units",
+        "changeover_count",
+        "changeover_hours",
+        "makespan_hours",
+        "late_orders",
+        "orders_on_time",
+        "orders_total",
+        "machine_kwh",
+        "machine_utilization_pct",
+        "horizon_hours",
+        "co2e",
+        "co2e_status",
+        "hourly_profile"
+      ],
+      "title": "Kpis",
+      "type": "object"
+    },
+    "KwhDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "changeover_kwh_delta": {
+          "description": "Change in changeover energy [kWh]",
+          "title": "Changeover Kwh Delta",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "process_kwh_delta": {
+          "description": "Change in process energy [kWh]",
+          "title": "Process Kwh Delta",
+          "type": "number",
+          "x-unit": "kWh"
+        }
+      },
+      "required": [
+        "process_kwh_delta",
+        "changeover_kwh_delta"
+      ],
+      "title": "KwhDecomposition",
+      "type": "object"
+    },
+    "LateOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "late_hours": {
+          "description": "Lateness beyond the due time [h]",
+          "title": "Late Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "late_hours"
+      ],
+      "title": "LateOrder",
+      "type": "object"
+    },
+    "ModifiedPlanExplanation": {
+      "additionalProperties": false,
+      "description": "Explanation stored with a MODIFIED (human-edited) plan.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/AppliedModification"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Comparison"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "const": "deterministic",
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "source",
+        "comparison",
+        "changes"
+      ],
+      "title": "ModifiedPlanExplanation",
+      "type": "object"
+    },
+    "NotValidated": {
+      "additionalProperties": false,
+      "description": "Empty object: the plan was stored without validation (baseline of a mission whose solve failed).",
+      "properties": {},
+      "title": "NotValidated",
+      "type": "object"
+    },
+    "ObjectiveCheck": {
+      "additionalProperties": false,
+      "description": "C11: solver objective reproduced from the schedule.",
+      "properties": {
+        "checked": {
+          "description": "Items examined [count]",
+          "title": "Checked",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "detail": {
+          "$ref": "#/$defs/ObjectiveReconciliation"
+        },
+        "id": {
+          "description": "Check id, e.g. 'C4'.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "violation_count": {
+          "description": "Total violations (may exceed the listed messages) [count]",
+          "title": "Violation Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "violations": {
+          "description": "Up to 50 violation messages.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "passed",
+        "checked",
+        "violations",
+        "violation_count",
+        "detail"
+      ],
+      "title": "ObjectiveCheck",
+      "type": "object"
+    },
+    "ObjectiveReconciliation": {
+      "additionalProperties": false,
+      "description": "CP-SAT objective recomputed from the schedule (fils-equivalent integer terms).",
+      "properties": {
+        "changeover_terms": {
+          "description": "Changeover energy, purge and cost terms [fils-eq]",
+          "title": "Changeover Terms",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        },
+        "machine_terms": {
+          "description": "Energy and scrap terms of machine choices [fils-eq]",
+          "title": "Machine Terms",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        },
+        "timing_terms": {
+          "description": "Time-of-use cost and peak terms [fils-eq]",
+          "title": "Timing Terms",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        },
+        "total": {
+          "description": "Objective total [fils-eq]",
+          "title": "Total",
+          "type": "integer",
+          "x-unit": "fils-eq"
+        }
+      },
+      "required": [
+        "timing_terms",
+        "machine_terms",
+        "changeover_terms",
+        "total"
+      ],
+      "title": "ObjectiveReconciliation",
+      "type": "object"
+    },
+    "OptimizedPlanExplanation": {
+      "additionalProperties": false,
+      "description": "Explanation stored with an OPTIMIZED plan.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/PlanChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Comparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when no valid baseline exists."
+        },
+        "deterministic_text": {
+          "description": "Number-exact narrative computed without an LLM.",
+          "title": "Deterministic Text",
+          "type": "string"
+        },
+        "llm_detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Llm Detail"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "LLM model used, if any.",
+          "title": "Model"
+        },
+        "source": {
+          "enum": [
+            "deterministic",
+            "llm"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "description": "Narrative shown to users (LLM phrasing only if it passed numeric grounding).",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deterministic_text",
+        "text",
+        "source",
+        "model",
+        "llm_detail",
+        "comparison",
+        "changes"
+      ],
+      "title": "OptimizedPlanExplanation",
+      "type": "object"
+    },
+    "PlanChange": {
+      "additionalProperties": false,
+      "description": "Operation moved by the optimizer relative to the baseline.",
+      "properties": {
+        "baseline_machine": {
+          "title": "Baseline Machine",
+          "type": "string"
+        },
+        "baseline_start_h": {
+          "description": "Baseline start [h]",
+          "title": "Baseline Start H",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "machine_changed": {
+          "title": "Machine Changed",
+          "type": "boolean"
+        },
+        "op": {
+          "title": "Op",
+          "type": "string"
+        },
+        "optimized_machine": {
+          "title": "Optimized Machine",
+          "type": "string"
+        },
+        "optimized_start_h": {
+          "description": "Optimized start [h]",
+          "title": "Optimized Start H",
+          "type": "number",
+          "x-unit": "h"
+        }
+      },
+      "required": [
+        "op",
+        "baseline_machine",
+        "optimized_machine",
+        "baseline_start_h",
+        "optimized_start_h",
+        "machine_changed"
+      ],
+      "title": "PlanChange",
+      "type": "object"
+    },
+    "PlanValidation": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ConstraintCheck"
+              },
+              {
+                "$ref": "#/$defs/ObjectiveCheck"
+              },
+              {
+                "$ref": "#/$defs/SolverStatusCheck"
+              }
+            ]
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "passed": {
+          "description": "True only when every check passed.",
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "passed",
+        "checks",
+        "summary"
+      ],
+      "title": "PlanValidation",
+      "type": "object"
+    },
+    "Schedule": {
+      "additionalProperties": false,
+      "properties": {
+        "changeovers": {
+          "items": {
+            "$ref": "#/$defs/ScheduledChangeover"
+          },
+          "title": "Changeovers",
+          "type": "array"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/ScheduledOperation"
+          },
+          "title": "Operations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "operations",
+        "changeovers"
+      ],
+      "title": "Schedule",
+      "type": "object"
+    },
+    "ScheduledChangeover": {
+      "additionalProperties": false,
+      "properties": {
+        "before_op_id": {
+          "title": "Before Op Id",
+          "type": "string"
+        },
+        "end": {
+          "description": "End slot (exclusive); equals start for zero-time purges [slot]",
+          "title": "End",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "from_product_id": {
+          "title": "From Product Id",
+          "type": "string"
+        },
+        "kwh": {
+          "description": "Changeover energy [kWh]",
+          "title": "Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "minutes": {
+          "description": "Changeover duration from the changeover table [min]",
+          "title": "Minutes",
+          "type": "integer",
+          "x-unit": "min"
+        },
+        "purge_kg": {
+          "description": "Purged material [kg]",
+          "title": "Purge Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "start": {
+          "description": "Start slot [slot]",
+          "title": "Start",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "to_product_id": {
+          "title": "To Product Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "machine_id",
+        "from_product_id",
+        "to_product_id",
+        "before_op_id",
+        "start",
+        "end",
+        "minutes",
+        "kwh",
+        "purge_kg"
+      ],
+      "title": "ScheduledChangeover",
+      "type": "object"
+    },
+    "ScheduledOperation": {
+      "additionalProperties": false,
+      "properties": {
+        "due": {
+          "description": "Order due slot (deadline of the finishing stage) [slot]",
+          "title": "Due",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "duration": {
+          "description": "Processing duration [slot]",
+          "title": "Duration",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "end": {
+          "description": "End slot (exclusive) [slot]",
+          "title": "End",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "kwh": {
+          "description": "Process energy [kWh]",
+          "title": "Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "material_kg": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Material consumed per material id, incl. scrap [kg]",
+          "title": "Material Kg",
+          "type": "object",
+          "x-unit": "kg"
+        },
+        "op_id": {
+          "description": "'<order id>/FORM' or '<order id>/FIN'.",
+          "title": "Op Id",
+          "type": "string"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "product_id": {
+          "title": "Product Id",
+          "type": "string"
+        },
+        "quantity": {
+          "description": "Units processed [units]",
+          "title": "Quantity",
+          "type": "integer",
+          "x-unit": "units"
+        },
+        "release": {
+          "description": "Order release slot [slot]",
+          "title": "Release",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "run_kw": {
+          "description": "Running power [kW]",
+          "title": "Run Kw",
+          "type": "number",
+          "x-unit": "kW"
+        },
+        "scrap_kg": {
+          "description": "Scrap produced [kg]",
+          "title": "Scrap Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "stage": {
+          "enum": [
+            "FORMING",
+            "FINISHING"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "start": {
+          "description": "Start slot [slot]",
+          "title": "Start",
+          "type": "integer",
+          "x-unit": "slot"
+        }
+      },
+      "required": [
+        "op_id",
+        "order_id",
+        "product_id",
+        "stage",
+        "machine_id",
+        "start",
+        "end",
+        "duration",
+        "quantity",
+        "run_kw",
+        "kwh",
+        "scrap_kg",
+        "material_kg",
+        "due",
+        "release"
+      ],
+      "title": "ScheduledOperation",
+      "type": "object"
+    },
+    "SolverResult": {
+      "additionalProperties": false,
+      "description": "CP-SAT run statistics stored with a plan (the raw assignment is stored separately).",
+      "properties": {
+        "best_bound": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Proven lower bound; null without a solution [fils-eq]",
+          "title": "Best Bound",
+          "x-unit": "fils-eq"
+        },
+        "build_time_s": {
+          "description": "Model build time [s]",
+          "title": "Build Time S",
+          "type": "number",
+          "x-unit": "s"
+        },
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "gap_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relative optimality gap; null without a solution [%]",
+          "title": "Gap Pct",
+          "x-unit": "%"
+        },
+        "has_solution": {
+          "title": "Has Solution",
+          "type": "boolean"
+        },
+        "hint_used": {
+          "description": "True when the baseline warm start was supplied.",
+          "title": "Hint Used",
+          "type": "boolean"
+        },
+        "num_branches": {
+          "description": "Search branches [count]",
+          "title": "Num Branches",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "num_conflicts": {
+          "description": "Search conflicts [count]",
+          "title": "Num Conflicts",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "num_constraints": {
+          "description": "Model constraints [count]",
+          "title": "Num Constraints",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "num_variables": {
+          "description": "Model variables [count]",
+          "title": "Num Variables",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "objective_value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Objective of the returned solution; null without a solution [fils-eq]",
+          "title": "Objective Value",
+          "x-unit": "fils-eq"
+        },
+        "status": {
+          "enum": [
+            "OPTIMAL",
+            "FEASIBLE",
+            "INFEASIBLE",
+            "UNKNOWN",
+            "MODEL_INVALID"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "structural_issues": {
+          "description": "Operations without any feasible machine window.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Structural Issues",
+          "type": "array"
+        },
+        "time_limit_s": {
+          "description": "Configured time limit [s]",
+          "title": "Time Limit S",
+          "type": "number",
+          "x-unit": "s"
+        },
+        "wall_time_s": {
+          "description": "Solver wall time [s]",
+          "title": "Wall Time S",
+          "type": "number",
+          "x-unit": "s"
+        },
+        "workers": {
+          "description": "Search workers [count]",
+          "title": "Workers",
+          "type": "integer",
+          "x-unit": "count"
+        }
+      },
+      "required": [
+        "engine",
+        "status",
+        "has_solution",
+        "objective_value",
+        "best_bound",
+        "gap_pct",
+        "wall_time_s",
+        "build_time_s",
+        "time_limit_s",
+        "workers",
+        "num_variables",
+        "num_constraints",
+        "num_conflicts",
+        "num_branches",
+        "hint_used",
+        "structural_issues"
+      ],
+      "title": "SolverResult",
+      "type": "object"
+    },
+    "SolverStatusCheck": {
+      "additionalProperties": false,
+      "description": "C12: solver status claim consistent with the proven bound.",
+      "properties": {
+        "checked": {
+          "description": "Items examined [count]",
+          "title": "Checked",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "detail": {
+          "$ref": "#/$defs/SolverStatusClaim"
+        },
+        "id": {
+          "description": "Check id, e.g. 'C4'.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "violation_count": {
+          "description": "Total violations (may exceed the listed messages) [count]",
+          "title": "Violation Count",
+          "type": "integer",
+          "x-unit": "count"
+        },
+        "violations": {
+          "description": "Up to 50 violation messages.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "passed",
+        "checked",
+        "violations",
+        "violation_count",
+        "detail"
+      ],
+      "title": "SolverStatusCheck",
+      "type": "object"
+    },
+    "SolverStatusClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "consistent": {
+          "title": "Consistent",
+          "type": "boolean"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OPTIMAL",
+            "FEASIBLE",
+            "INFEASIBLE",
+            "UNKNOWN",
+            "MODEL_INVALID"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "consistent",
+        "note"
+      ],
+      "title": "SolverStatusClaim",
+      "type": "object"
+    },
+    "WasteDecomposition": {
+      "additionalProperties": false,
+      "properties": {
+        "purge_kg_delta": {
+          "description": "Change in purge [kg]",
+          "title": "Purge Kg Delta",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "scrap_kg_delta": {
+          "description": "Change in scrap [kg]",
+          "title": "Scrap Kg Delta",
+          "type": "number",
+          "x-unit": "kg"
+        }
+      },
+      "required": [
+        "scrap_kg_delta",
+        "purge_kg_delta"
+      ],
+      "title": "WasteDecomposition",
+      "type": "object"
+    }
+  },
+  "$id": "Plan.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assignment": {
+      "additionalProperties": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "description": "op_id -> [machine_id, start slot].",
+      "title": "Assignment",
+      "type": "object"
+    },
+    "created_at": {
+      "description": "UTC, naive ISO-8601.",
+      "examples": [
+        "2026-12-03T14:30:51.123456"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+      "title": "Created At",
+      "type": "string",
+      "x-timezone": "UTC, naive (no offset)"
+    },
+    "explanation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OptimizedPlanExplanation"
+        },
+        {
+          "$ref": "#/$defs/ModifiedPlanExplanation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null for BASELINE plans.",
+      "title": "Explanation"
+    },
+    "id": {
+      "examples": [
+        "PLN-1a2b3c4d5e"
+      ],
+      "pattern": "^PLN-[0-9a-f]{10}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "BASELINE",
+        "OPTIMIZED",
+        "MODIFIED"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "kpis": {
+      "$ref": "#/$defs/Kpis"
+    },
+    "mission_id": {
+      "examples": [
+        "MSN-1a2b3c4d5e"
+      ],
+      "pattern": "^MSN-[0-9a-f]{10}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "examples": [
+            "PLN-1a2b3c4d5e"
+          ],
+          "pattern": "^PLN-[0-9a-f]{10}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Plan this one was modified from.",
+      "title": "Parent Id"
+    },
+    "schedule": {
+      "$ref": "#/$defs/Schedule"
+    },
+    "solver": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SolverResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null for BASELINE plans."
+    },
+    "status": {
+      "enum": [
+        "REFERENCE",
+        "PENDING_APPROVAL",
+        "INVALID",
+        "APPROVED",
+        "REJECTED",
+        "SUPERSEDED",
+        "EXECUTED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "validation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanValidation"
+        },
+        {
+          "$ref": "#/$defs/NotValidated"
+        }
+      ],
+      "title": "Validation"
+    },
+    "version": {
+      "description": "Plan version within the mission (1 = solver output).",
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "mission_id",
+    "kind",
+    "version",
+    "parent_id",
+    "status",
+    "assignment",
+    "schedule",
+    "kpis",
+    "validation",
+    "solver",
+    "explanation",
+    "created_at"
+  ],
+  "title": "Plan",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

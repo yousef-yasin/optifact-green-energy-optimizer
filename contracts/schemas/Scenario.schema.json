@@ -1,0 +1,29 @@
+{
+  "$id": "Scenario.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "deadline_shift_hours": {
+      "default": 0.0,
+      "maximum": 48,
+      "minimum": -48,
+      "title": "Deadline Shift Hours",
+      "type": "number"
+    },
+    "demand_multiplier": {
+      "default": 1.0,
+      "exclusiveMinimum": 0,
+      "maximum": 3,
+      "title": "Demand Multiplier",
+      "type": "number"
+    },
+    "enforce_material_constraints": {
+      "default": true,
+      "title": "Enforce Material Constraints",
+      "type": "boolean"
+    }
+  },
+  "title": "Scenario",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

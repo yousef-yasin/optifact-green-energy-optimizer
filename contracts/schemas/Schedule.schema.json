@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "ScheduledChangeover": {
+      "additionalProperties": false,
+      "properties": {
+        "before_op_id": {
+          "title": "Before Op Id",
+          "type": "string"
+        },
+        "end": {
+          "description": "End slot (exclusive); equals start for zero-time purges [slot]",
+          "title": "End",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "from_product_id": {
+          "title": "From Product Id",
+          "type": "string"
+        },
+        "kwh": {
+          "description": "Changeover energy [kWh]",
+          "title": "Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "minutes": {
+          "description": "Changeover duration from the changeover table [min]",
+          "title": "Minutes",
+          "type": "integer",
+          "x-unit": "min"
+        },
+        "purge_kg": {
+          "description": "Purged material [kg]",
+          "title": "Purge Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "start": {
+          "description": "Start slot [slot]",
+          "title": "Start",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "to_product_id": {
+          "title": "To Product Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "machine_id",
+        "from_product_id",
+        "to_product_id",
+        "before_op_id",
+        "start",
+        "end",
+        "minutes",
+        "kwh",
+        "purge_kg"
+      ],
+      "title": "ScheduledChangeover",
+      "type": "object"
+    },
+    "ScheduledOperation": {
+      "additionalProperties": false,
+      "properties": {
+        "due": {
+          "description": "Order due slot (deadline of the finishing stage) [slot]",
+          "title": "Due",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "duration": {
+          "description": "Processing duration [slot]",
+          "title": "Duration",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "end": {
+          "description": "End slot (exclusive) [slot]",
+          "title": "End",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "kwh": {
+          "description": "Process energy [kWh]",
+          "title": "Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "material_kg": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Material consumed per material id, incl. scrap [kg]",
+          "title": "Material Kg",
+          "type": "object",
+          "x-unit": "kg"
+        },
+        "op_id": {
+          "description": "'<order id>/FORM' or '<order id>/FIN'.",
+          "title": "Op Id",
+          "type": "string"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "product_id": {
+          "title": "Product Id",
+          "type": "string"
+        },
+        "quantity": {
+          "description": "Units processed [units]",
+          "title": "Quantity",
+          "type": "integer",
+          "x-unit": "units"
+        },
+        "release": {
+          "description": "Order release slot [slot]",
+          "title": "Release",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "run_kw": {
+          "description": "Running power [kW]",
+          "title": "Run Kw",
+          "type": "number",
+          "x-unit": "kW"
+        },
+        "scrap_kg": {
+          "description": "Scrap produced [kg]",
+          "title": "Scrap Kg",
+          "type": "number",
+          "x-unit": "kg"
+        },
+        "stage": {
+          "enum": [
+            "FORMING",
+            "FINISHING"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "start": {
+          "description": "Start slot [slot]",
+          "title": "Start",
+          "type": "integer",
+          "x-unit": "slot"
+        }
+      },
+      "required": [
+        "op_id",
+        "order_id",
+        "product_id",
+        "stage",
+        "machine_id",
+        "start",
+        "end",
+        "duration",
+        "quantity",
+        "run_kw",
+        "kwh",
+        "scrap_kg",
+        "material_kg",
+        "due",
+        "release"
+      ],
+      "title": "ScheduledOperation",
+      "type": "object"
+    }
+  },
+  "$id": "Schedule.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "changeovers": {
+      "items": {
+        "$ref": "#/$defs/ScheduledChangeover"
+      },
+      "title": "Changeovers",
+      "type": "array"
+    },
+    "operations": {
+      "items": {
+        "$ref": "#/$defs/ScheduledOperation"
+      },
+      "title": "Operations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "operations",
+    "changeovers"
+  ],
+  "title": "Schedule",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

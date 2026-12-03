@@ -1,0 +1,88 @@
+{
+  "$defs": {
+    "Modification": {
+      "description": "A human edit to one operation of a plan.",
+      "properties": {
+        "machine_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New machine; null keeps the current machine.",
+          "title": "Machine Id"
+        },
+        "op_id": {
+          "description": "Operation id, e.g. 'SO-104/FORM'.",
+          "title": "Op Id",
+          "type": "string"
+        },
+        "start_hour": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New start, hours from horizon start; rounded to the nearest slot. Null keeps the current start. [h]",
+          "title": "Start Hour",
+          "x-unit": "h"
+        }
+      },
+      "required": [
+        "op_id"
+      ],
+      "title": "Modification",
+      "type": "object"
+    }
+  },
+  "$id": "DecisionIn.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Body of POST /api/plans/{plan_id}/decision.",
+  "properties": {
+    "action": {
+      "enum": [
+        "APPROVE",
+        "REJECT",
+        "MODIFY"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "comment": {
+      "default": "",
+      "title": "Comment",
+      "type": "string"
+    },
+    "modifications": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Modification"
+      },
+      "title": "Modifications",
+      "type": "array"
+    },
+    "reviewer": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Reviewer",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "reviewer"
+  ],
+  "title": "DecisionIn",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

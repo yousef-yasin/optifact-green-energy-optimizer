@@ -1,0 +1,39 @@
+{
+  "$id": "Weights.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Integer priority weights (0-10) for the scalarised objective.",
+  "properties": {
+    "cost": {
+      "default": 5,
+      "maximum": 10,
+      "minimum": 0,
+      "title": "Cost",
+      "type": "integer"
+    },
+    "energy": {
+      "default": 5,
+      "maximum": 10,
+      "minimum": 0,
+      "title": "Energy",
+      "type": "integer"
+    },
+    "peak": {
+      "default": 3,
+      "maximum": 10,
+      "minimum": 0,
+      "title": "Peak",
+      "type": "integer"
+    },
+    "waste": {
+      "default": 5,
+      "maximum": 10,
+      "minimum": 0,
+      "title": "Waste",
+      "type": "integer"
+    }
+  },
+  "title": "Weights",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

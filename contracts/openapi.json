@@ -1,0 +1,5328 @@
+{
+  "components": {
+    "schemas": {
+      "AgentInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "enum": [
+              "Factory Intelligence Agent",
+              "Data Quality Agent",
+              "Energy Intelligence Agent",
+              "Production Planning Agent",
+              "Optimization Agent",
+              "Independent Validation Agent",
+              "Decision Explanation Agent",
+              "Human Approval Controller"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "title": "AgentInfo",
+        "type": "object"
+      },
+      "AgentRunTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "enum": [
+              "Factory Intelligence Agent",
+              "Data Quality Agent",
+              "Energy Intelligence Agent",
+              "Production Planning Agent",
+              "Optimization Agent",
+              "Independent Validation Agent",
+              "Decision Explanation Agent",
+              "Human Approval Controller"
+            ],
+            "title": "Agent",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run duration [ms]",
+            "title": "Duration Ms",
+            "x-unit": "ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2026-12-03T14:30:51.123456"
+                ],
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+                "type": "string",
+                "x-timezone": "UTC, naive (no offset)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC, naive ISO-8601.",
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agent-specific output (truncated); null while running.",
+            "title": "Output"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "examples": [
+                  "2026-12-03T14:30:51.123456"
+                ],
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+                "type": "string",
+                "x-timezone": "UTC, naive (no offset)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC, naive ISO-8601.",
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "COMPLETED",
+              "WARNING",
+              "BLOCKED",
+              "FAILED",
+              "SKIPPED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallTrace"
+            },
+            "title": "Tool Calls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "agent",
+          "role",
+          "status",
+          "summary",
+          "error",
+          "output",
+          "started_at",
+          "finished_at",
+          "duration_ms",
+          "tool_calls"
+        ],
+        "title": "AgentRunTrace",
+        "type": "object"
+      },
+      "AppliedModification": {
+        "additionalProperties": false,
+        "description": "Edit applied by a human to produce a MODIFIED plan.",
+        "properties": {
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "op_id": {
+            "title": "Op Id",
+            "type": "string"
+          },
+          "start_slot": {
+            "description": "Resulting start slot [slot]",
+            "title": "Start Slot",
+            "type": "integer",
+            "x-unit": "slot"
+          }
+        },
+        "required": [
+          "op_id",
+          "machine_id",
+          "start_slot"
+        ],
+        "title": "AppliedModification",
+        "type": "object"
+      },
+      "AuditEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_type": {
+            "enum": [
+              "dataset",
+              "mission",
+              "plan"
+            ],
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "DATASET_LOADED",
+              "MISSION_CREATED",
+              "MISSION_STARTED",
+              "MISSION_FINISHED",
+              "PLAN_CREATED",
+              "APPROVAL_REQUESTED",
+              "DECISION_REFUSED",
+              "PLAN_APPROVED",
+              "PLAN_REJECTED",
+              "PLAN_MODIFIED",
+              "EXECUTION_BLOCKED",
+              "PLAN_EXECUTED",
+              "REPORT_GENERATED"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Ts",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "actor",
+          "event",
+          "entity_type",
+          "entity_id",
+          "details"
+        ],
+        "title": "AuditEntry",
+        "type": "object"
+      },
+      "Changeover": {
+        "additionalProperties": false,
+        "properties": {
+          "from_product_id": {
+            "title": "From Product Id",
+            "type": "string"
+          },
+          "minutes": {
+            "minimum": 0.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "purge_kg": {
+            "minimum": 0.0,
+            "title": "Purge Kg",
+            "type": "number"
+          },
+          "to_product_id": {
+            "title": "To Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_product_id",
+          "to_product_id",
+          "minutes",
+          "purge_kg"
+        ],
+        "title": "Changeover",
+        "type": "object"
+      },
+      "Co2eEstimate": {
+        "additionalProperties": false,
+        "description": "Only present when a documented grid emission factor is configured.",
+        "properties": {
+          "factor_kg_per_kwh": {
+            "description": "Grid emission factor used [kg CO2e/kWh]",
+            "title": "Factor Kg Per Kwh",
+            "type": "number",
+            "x-unit": "kg CO2e/kWh"
+          },
+          "kg": {
+            "description": "Estimated emissions [kg CO2e]",
+            "title": "Kg",
+            "type": "number",
+            "x-unit": "kg CO2e"
+          },
+          "source": {
+            "description": "Documented source of the emission factor.",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kg",
+          "factor_kg_per_kwh",
+          "source"
+        ],
+        "title": "Co2eEstimate",
+        "type": "object"
+      },
+      "Comparison": {
+        "additionalProperties": false,
+        "description": "Plan KPIs versus the EDD baseline.",
+        "properties": {
+          "cost_decomposition": {
+            "$ref": "#/components/schemas/CostDecomposition"
+          },
+          "kwh_decomposition": {
+            "$ref": "#/components/schemas/KwhDecomposition"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "waste_decomposition": {
+            "$ref": "#/components/schemas/WasteDecomposition"
+          }
+        },
+        "required": [
+          "rows",
+          "kwh_decomposition",
+          "cost_decomposition",
+          "waste_decomposition"
+        ],
+        "title": "Comparison",
+        "type": "object"
+      },
+      "ComparisonRow": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Baseline value, in `unit`.",
+            "title": "Baseline"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "optimized - baseline, in `unit`.",
+            "title": "Delta"
+          },
+          "delta_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative change; null when the baseline is 0 [%]",
+            "title": "Delta Pct",
+            "x-unit": "%"
+          },
+          "key": {
+            "description": "KPI key, e.g. 'total_kwh'.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "optimized": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Plan value, in `unit`.",
+            "title": "Optimized"
+          },
+          "unit": {
+            "description": "Unit of baseline / optimized / delta.",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "baseline",
+          "optimized",
+          "delta",
+          "delta_pct"
+        ],
+        "title": "ComparisonRow",
+        "type": "object"
+      },
+      "ConstraintCheck": {
+        "additionalProperties": false,
+        "description": "Result of one independent check (C1-C10).",
+        "properties": {
+          "checked": {
+            "description": "Items examined [count]",
+            "title": "Checked",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "id": {
+            "description": "Check id, e.g. 'C4'.",
+            "pattern": "^C\\d+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "violation_count": {
+            "description": "Total violations (may exceed the listed messages) [count]",
+            "title": "Violation Count",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "violations": {
+            "description": "Up to 50 violation messages.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "passed",
+          "checked",
+          "violations",
+          "violation_count"
+        ],
+        "title": "ConstraintCheck",
+        "type": "object"
+      },
+      "CostDecomposition": {
+        "additionalProperties": false,
+        "properties": {
+          "from_energy_volume_jod": {
+            "description": "Cost change due to kWh volume at baseline average price [JOD]",
+            "title": "From Energy Volume Jod",
+            "type": "number",
+            "x-unit": "JOD"
+          },
+          "from_tariff_timing_jod": {
+            "description": "Cost change due to the average price paid [JOD]",
+            "title": "From Tariff Timing Jod",
+            "type": "number",
+            "x-unit": "JOD"
+          },
+          "total_delta_jod": {
+            "description": "Total electricity cost change [JOD]",
+            "title": "Total Delta Jod",
+            "type": "number",
+            "x-unit": "JOD"
+          }
+        },
+        "required": [
+          "from_energy_volume_jod",
+          "from_tariff_timing_jod",
+          "total_delta_jod"
+        ],
+        "title": "CostDecomposition",
+        "type": "object"
+      },
+      "DatasetDerived": {
+        "additionalProperties": false,
+        "description": "Values derived from the dataset by the planning model (not stored inputs).",
+        "properties": {
+          "horizon_slots": {
+            "description": "Planning horizon length [slot]",
+            "title": "Horizon Slots",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/DerivedOperation"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "tariff_by_hour": {
+            "items": {
+              "$ref": "#/components/schemas/TariffHour"
+            },
+            "title": "Tariff By Hour",
+            "type": "array"
+          }
+        },
+        "required": [
+          "horizon_slots",
+          "tariff_by_hour",
+          "operations"
+        ],
+        "title": "DatasetDerived",
+        "type": "object"
+      },
+      "DatasetDetail": {
+        "additionalProperties": false,
+        "description": "A full factory dataset (inputs) plus planning-model derived values.",
+        "properties": {
+          "changeovers": {
+            "items": {
+              "$ref": "#/components/schemas/Changeover"
+            },
+            "title": "Changeovers",
+            "type": "array"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialDelivery"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
+          "derived": {
+            "$ref": "#/components/schemas/DatasetDerived"
+          },
+          "downtimes": {
+            "items": {
+              "$ref": "#/components/schemas/Downtime"
+            },
+            "title": "Downtimes",
+            "type": "array"
+          },
+          "info": {
+            "$ref": "#/components/schemas/FactoryInfo"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/Machine"
+            },
+            "title": "Machines",
+            "type": "array"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "routings": {
+            "items": {
+              "$ref": "#/components/schemas/Routing"
+            },
+            "title": "Routings",
+            "type": "array"
+          },
+          "tariff": {
+            "items": {
+              "$ref": "#/components/schemas/TariffPeriod"
+            },
+            "title": "Tariff",
+            "type": "array"
+          }
+        },
+        "required": [
+          "info",
+          "machines",
+          "products",
+          "routings",
+          "orders",
+          "materials",
+          "deliveries",
+          "tariff",
+          "downtimes",
+          "changeovers",
+          "derived"
+        ],
+        "title": "DatasetDetail",
+        "type": "object"
+      },
+      "DatasetResetResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "reloaded",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "dataset_id"
+        ],
+        "title": "DatasetResetResponse",
+        "type": "object"
+      },
+      "DatasetSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_synthetic": {
+            "title": "Is Synthetic",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_synthetic",
+          "source"
+        ],
+        "title": "DatasetSummary",
+        "type": "object"
+      },
+      "DecisionIn": {
+        "description": "Body of POST /api/plans/{plan_id}/decision.",
+        "properties": {
+          "action": {
+            "enum": [
+              "APPROVE",
+              "REJECT",
+              "MODIFY"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "title": "Comment",
+            "type": "string"
+          },
+          "modifications": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Modification"
+            },
+            "title": "Modifications",
+            "type": "array"
+          },
+          "reviewer": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Reviewer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "reviewer"
+        ],
+        "title": "DecisionIn",
+        "type": "object"
+      },
+      "DecisionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "APPROVE",
+              "REJECT",
+              "MODIFY"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Created At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "modifications": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StoredModification"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for MODIFY decisions.",
+            "title": "Modifications"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "resulting_plan_id": {
+            "anyOf": [
+              {
+                "examples": [
+                  "PLN-1a2b3c4d5e"
+                ],
+                "pattern": "^PLN-[0-9a-f]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for MODIFY decisions.",
+            "title": "Resulting Plan Id"
+          },
+          "reviewer": {
+            "title": "Reviewer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "reviewer",
+          "comment",
+          "modifications",
+          "resulting_plan_id",
+          "outcome",
+          "created_at"
+        ],
+        "title": "DecisionRecord",
+        "type": "object"
+      },
+      "DecisionRecorded": {
+        "additionalProperties": false,
+        "description": "Result of APPROVE or REJECT.",
+        "properties": {
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "integer"
+          },
+          "mission_status": {
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Mission Status",
+            "type": "string"
+          },
+          "plan_id": {
+            "examples": [
+              "PLN-1a2b3c4d5e"
+            ],
+            "pattern": "^PLN-[0-9a-f]{10}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_status": {
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Plan Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "plan_id",
+          "plan_status",
+          "mission_status"
+        ],
+        "title": "DecisionRecorded",
+        "type": "object"
+      },
+      "DerivedOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "title": "Op Id",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/DerivedOperationOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "stage": {
+            "enum": [
+              "FORMING",
+              "FINISHING"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op_id",
+          "stage",
+          "options"
+        ],
+        "title": "DerivedOperation",
+        "type": "object"
+      },
+      "DerivedOperationOption": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "description": "Processing time on the slot grid [h]",
+            "title": "Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "kwh": {
+            "description": "Process energy [kWh]",
+            "title": "Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "kwh_per_1000_units": {
+            "description": "Specific energy [kWh/1000 units]",
+            "title": "Kwh Per 1000 Units",
+            "type": "number",
+            "x-unit": "kWh/1000 units"
+          },
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "scrap_kg": {
+            "description": "Scrap produced [kg]",
+            "title": "Scrap Kg",
+            "type": "number",
+            "x-unit": "kg"
+          }
+        },
+        "required": [
+          "machine_id",
+          "hours",
+          "kwh",
+          "kwh_per_1000_units",
+          "scrap_kg"
+        ],
+        "title": "DerivedOperationOption",
+        "type": "object"
+      },
+      "DispatchItem": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "description": "Plant-local naive ISO-8601 (horizon_start + end slot).",
+            "examples": [
+              "2026-01-05T06:15:00"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+            "title": "End",
+            "type": "string",
+            "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+          },
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "op_id": {
+            "title": "Op Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Units to process [units]",
+            "title": "Quantity",
+            "type": "integer",
+            "x-unit": "units"
+          },
+          "start": {
+            "description": "Plant-local naive ISO-8601 (horizon_start + start slot).",
+            "examples": [
+              "2026-01-05T06:15:00"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+            "title": "Start",
+            "type": "string",
+            "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+          }
+        },
+        "required": [
+          "op_id",
+          "machine_id",
+          "product_id",
+          "quantity",
+          "start",
+          "end"
+        ],
+        "title": "DispatchItem",
+        "type": "object"
+      },
+      "Downtime": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "end_hour": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Hour",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "MAINTENANCE",
+              "UNSTAFFED"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "start_hour": {
+            "minimum": 0.0,
+            "title": "Start Hour",
+            "type": "number"
+          }
+        },
+        "required": [
+          "machine_id",
+          "start_hour",
+          "end_hour",
+          "kind",
+          "description"
+        ],
+        "title": "Downtime",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "additionalProperties": false,
+        "description": "Error body for every 4xx/5xx raised by the application (FastAPI ``HTTPException`` format).",
+        "properties": {
+          "detail": {
+            "description": "Human-readable reason for the error.",
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExecuteIn": {
+        "description": "Body of POST /api/plans/{plan_id}/execute.",
+        "properties": {
+          "actor": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Actor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor"
+        ],
+        "title": "ExecuteIn",
+        "type": "object"
+      },
+      "ExecuteResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "dispatched_operations": {
+            "description": "Operations in the dispatch list [count]",
+            "title": "Dispatched Operations",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "execution_id": {
+            "examples": [
+              "EXE-1a2b3c4d5e"
+            ],
+            "pattern": "^EXE-[0-9a-f]{10}$",
+            "title": "Execution Id",
+            "type": "string"
+          },
+          "plan_status": {
+            "const": "EXECUTED",
+            "title": "Plan Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "execution_id",
+          "dispatched_operations",
+          "plan_status"
+        ],
+        "title": "ExecuteResponse",
+        "type": "object"
+      },
+      "ExecutionImpact": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "plan_kpis": {
+            "$ref": "#/components/schemas/KpiSummary"
+          },
+          "simulated": {
+            "const": true,
+            "description": "Execution is always simulated in this prototype.",
+            "title": "Simulated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "simulated",
+          "plan_kpis",
+          "comparison",
+          "note"
+        ],
+        "title": "ExecutionImpact",
+        "type": "object"
+      },
+      "ExecutionRecord": {
+        "additionalProperties": false,
+        "description": "Execution record as listed by GET /api/executions.",
+        "properties": {
+          "created_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Created At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          },
+          "dispatch_list": {
+            "items": {
+              "$ref": "#/components/schemas/DispatchItem"
+            },
+            "title": "Dispatch List",
+            "type": "array"
+          },
+          "id": {
+            "examples": [
+              "EXE-1a2b3c4d5e"
+            ],
+            "pattern": "^EXE-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "impact": {
+            "$ref": "#/components/schemas/ExecutionImpact"
+          },
+          "mission_id": {
+            "examples": [
+              "MSN-1a2b3c4d5e"
+            ],
+            "pattern": "^MSN-[0-9a-f]{10}$",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "plan_id": {
+            "examples": [
+              "PLN-1a2b3c4d5e"
+            ],
+            "pattern": "^PLN-[0-9a-f]{10}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "released_by": {
+            "title": "Released By",
+            "type": "string"
+          },
+          "status": {
+            "const": "RELEASED_SIMULATED",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "plan_id",
+          "mission_id",
+          "released_by",
+          "status",
+          "created_at",
+          "impact",
+          "dispatch_list"
+        ],
+        "title": "ExecutionRecord",
+        "type": "object"
+      },
+      "FactoryInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "default": "JOD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "data_notice": {
+            "title": "Data Notice",
+            "type": "string"
+          },
+          "emission_factor_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emission Factor Source"
+          },
+          "grid_emission_factor_kg_per_kwh": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grid Emission Factor Kg Per Kwh"
+          },
+          "horizon_hours": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 336.0,
+            "title": "Horizon Hours",
+            "type": "integer"
+          },
+          "horizon_start": {
+            "description": "Start of the planning horizon (slot 0), plant-local.",
+            "examples": [
+              "2026-01-05T00:00:00"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+            "title": "Horizon Start",
+            "type": "string",
+            "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_synthetic": {
+            "default": true,
+            "title": "Is Synthetic",
+            "type": "boolean"
+          },
+          "location_label": {
+            "title": "Location Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "slot_minutes": {
+            "default": 15,
+            "exclusiveMinimum": 0.0,
+            "maximum": 60.0,
+            "title": "Slot Minutes",
+            "type": "integer"
+          },
+          "tariff_notice": {
+            "default": "",
+            "title": "Tariff Notice",
+            "type": "string"
+          },
+          "transfer_lag_minutes": {
+            "default": 30,
+            "minimum": 0.0,
+            "title": "Transfer Lag Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sector",
+          "location_label",
+          "currency",
+          "is_synthetic",
+          "data_notice",
+          "horizon_start",
+          "horizon_hours",
+          "slot_minutes",
+          "transfer_lag_minutes",
+          "grid_emission_factor_kg_per_kwh",
+          "emission_factor_source",
+          "tariff_notice"
+        ],
+        "title": "FactoryInfo",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "description": "Agent pipeline in execution order.",
+            "items": {
+              "enum": [
+                "Factory Intelligence Agent",
+                "Data Quality Agent",
+                "Energy Intelligence Agent",
+                "Production Planning Agent",
+                "Optimization Agent",
+                "Independent Validation Agent",
+                "Decision Explanation Agent",
+                "Human Approval Controller"
+              ],
+              "type": "string"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "llm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LlmStatusProbed"
+              },
+              {
+                "$ref": "#/components/schemas/LlmStatusBasic"
+              }
+            ],
+            "title": "Llm"
+          },
+          "ortools": {
+            "description": "Installed Google OR-Tools version.",
+            "title": "Ortools",
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "ortools",
+          "llm",
+          "agents"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "HourlyEnergy": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "description": "Tariff band at the start of the hour.",
+            "enum": [
+              "PEAK",
+              "SHOULDER",
+              "OFF_PEAK"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "cost_jod": {
+            "description": "Electricity cost of this hour [JOD]",
+            "title": "Cost Jod",
+            "type": "number",
+            "x-unit": "JOD"
+          },
+          "hour": {
+            "description": "Hour index from horizon start [h]",
+            "title": "Hour",
+            "type": "integer",
+            "x-unit": "h"
+          },
+          "kwh": {
+            "description": "Energy drawn in this hour [kWh]",
+            "title": "Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "price": {
+            "description": "Price at the start of the hour [JOD/kWh]",
+            "title": "Price",
+            "type": "number",
+            "x-unit": "JOD/kWh"
+          }
+        },
+        "required": [
+          "hour",
+          "kwh",
+          "band",
+          "price",
+          "cost_jod"
+        ],
+        "title": "HourlyEnergy",
+        "type": "object"
+      },
+      "JsonValue": {},
+      "KpiSummary": {
+        "additionalProperties": false,
+        "description": "Plan KPIs without the hourly profile (used in overviews and execution impact).",
+        "properties": {
+          "avg_price_jod_per_kwh": {
+            "description": "Average paid price; 0 when no energy is used [JOD/kWh]",
+            "title": "Avg Price Jod Per Kwh",
+            "type": "number",
+            "x-unit": "JOD/kWh"
+          },
+          "changeover_count": {
+            "description": "Changeovers that take machine time [count]",
+            "title": "Changeover Count",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "changeover_hours": {
+            "description": "Machine time spent in changeovers [h]",
+            "title": "Changeover Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "changeover_kwh": {
+            "description": "Electricity of changeovers [kWh]",
+            "title": "Changeover Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "co2e": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Co2eEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless a documented emission factor is configured."
+          },
+          "co2e_status": {
+            "description": "Why CO2e is or is not reported.",
+            "title": "Co2E Status",
+            "type": "string"
+          },
+          "electricity_cost_jod": {
+            "description": "Electricity cost at slot-exact time-of-use prices [JOD]",
+            "title": "Electricity Cost Jod",
+            "type": "number",
+            "x-unit": "JOD"
+          },
+          "energy_intensity_kwh_per_1000_units": {
+            "description": "Total energy per 1000 finished units [kWh/1000 units]",
+            "title": "Energy Intensity Kwh Per 1000 Units",
+            "type": "number",
+            "x-unit": "kWh/1000 units"
+          },
+          "energy_intensity_kwh_per_kg": {
+            "description": "Total energy per kg good output [kWh/kg]",
+            "title": "Energy Intensity Kwh Per Kg",
+            "type": "number",
+            "x-unit": "kWh/kg"
+          },
+          "good_output_kg": {
+            "description": "Mass of finished good units [kg]",
+            "title": "Good Output Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "horizon_hours": {
+            "description": "Planning horizon length [h]",
+            "title": "Horizon Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "late_orders": {
+            "items": {
+              "$ref": "#/components/schemas/LateOrder"
+            },
+            "title": "Late Orders",
+            "type": "array"
+          },
+          "machine_kwh": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Energy per machine id [kWh]",
+            "title": "Machine Kwh",
+            "type": "object",
+            "x-unit": "kWh"
+          },
+          "machine_utilization_pct": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Busy share of the horizon per machine id [%]",
+            "title": "Machine Utilization Pct",
+            "type": "object",
+            "x-unit": "%"
+          },
+          "makespan_hours": {
+            "description": "End of the last operation, from horizon start [h]",
+            "title": "Makespan Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "material_yield_pct": {
+            "description": "good / (good + waste) [%]",
+            "title": "Material Yield Pct",
+            "type": "number",
+            "x-unit": "%"
+          },
+          "max_demand_kw": {
+            "description": "Maximum average demand over one slot [kW]",
+            "title": "Max Demand Kw",
+            "type": "number",
+            "x-unit": "kW"
+          },
+          "off_peak_kwh": {
+            "description": "Energy in OFF_PEAK tariff periods [kWh]",
+            "title": "Off Peak Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "orders_on_time": {
+            "description": "Orders finished by their due time [count]",
+            "title": "Orders On Time",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "orders_total": {
+            "description": "Orders in the plan [count]",
+            "title": "Orders Total",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "peak_kwh": {
+            "description": "Energy in PEAK tariff periods [kWh]",
+            "title": "Peak Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "peak_share_pct": {
+            "description": "Share of energy drawn in PEAK periods [%]",
+            "title": "Peak Share Pct",
+            "type": "number",
+            "x-unit": "%"
+          },
+          "process_kwh": {
+            "description": "Electricity of production operations [kWh]",
+            "title": "Process Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "purge_kg": {
+            "description": "Changeover purge material [kg]",
+            "title": "Purge Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "scrap_kg": {
+            "description": "Process scrap [kg]",
+            "title": "Scrap Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "shoulder_kwh": {
+            "description": "Energy in SHOULDER tariff periods [kWh]",
+            "title": "Shoulder Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "total_kwh": {
+            "description": "Total electricity (process + changeovers) [kWh]",
+            "title": "Total Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "units_finished": {
+            "description": "Units completed through finishing [units]",
+            "title": "Units Finished",
+            "type": "integer",
+            "x-unit": "units"
+          },
+          "waste_kg": {
+            "description": "Scrap + changeover purge [kg]",
+            "title": "Waste Kg",
+            "type": "number",
+            "x-unit": "kg"
+          }
+        },
+        "required": [
+          "total_kwh",
+          "process_kwh",
+          "changeover_kwh",
+          "electricity_cost_jod",
+          "avg_price_jod_per_kwh",
+          "peak_kwh",
+          "shoulder_kwh",
+          "off_peak_kwh",
+          "peak_share_pct",
+          "max_demand_kw",
+          "waste_kg",
+          "scrap_kg",
+          "purge_kg",
+          "good_output_kg",
+          "units_finished",
+          "material_yield_pct",
+          "energy_intensity_kwh_per_kg",
+          "energy_intensity_kwh_per_1000_units",
+          "changeover_count",
+          "changeover_hours",
+          "makespan_hours",
+          "late_orders",
+          "orders_on_time",
+          "orders_total",
+          "machine_kwh",
+          "machine_utilization_pct",
+          "horizon_hours",
+          "co2e",
+          "co2e_status"
+        ],
+        "title": "KpiSummary",
+        "type": "object"
+      },
+      "Kpis": {
+        "additionalProperties": false,
+        "description": "Full plan KPIs including the hourly energy profile.",
+        "properties": {
+          "avg_price_jod_per_kwh": {
+            "description": "Average paid price; 0 when no energy is used [JOD/kWh]",
+            "title": "Avg Price Jod Per Kwh",
+            "type": "number",
+            "x-unit": "JOD/kWh"
+          },
+          "changeover_count": {
+            "description": "Changeovers that take machine time [count]",
+            "title": "Changeover Count",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "changeover_hours": {
+            "description": "Machine time spent in changeovers [h]",
+            "title": "Changeover Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "changeover_kwh": {
+            "description": "Electricity of changeovers [kWh]",
+            "title": "Changeover Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "co2e": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Co2eEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless a documented emission factor is configured."
+          },
+          "co2e_status": {
+            "description": "Why CO2e is or is not reported.",
+            "title": "Co2E Status",
+            "type": "string"
+          },
+          "electricity_cost_jod": {
+            "description": "Electricity cost at slot-exact time-of-use prices [JOD]",
+            "title": "Electricity Cost Jod",
+            "type": "number",
+            "x-unit": "JOD"
+          },
+          "energy_intensity_kwh_per_1000_units": {
+            "description": "Total energy per 1000 finished units [kWh/1000 units]",
+            "title": "Energy Intensity Kwh Per 1000 Units",
+            "type": "number",
+            "x-unit": "kWh/1000 units"
+          },
+          "energy_intensity_kwh_per_kg": {
+            "description": "Total energy per kg good output [kWh/kg]",
+            "title": "Energy Intensity Kwh Per Kg",
+            "type": "number",
+            "x-unit": "kWh/kg"
+          },
+          "good_output_kg": {
+            "description": "Mass of finished good units [kg]",
+            "title": "Good Output Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "horizon_hours": {
+            "description": "Planning horizon length [h]",
+            "title": "Horizon Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "hourly_profile": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyEnergy"
+            },
+            "title": "Hourly Profile",
+            "type": "array"
+          },
+          "late_orders": {
+            "items": {
+              "$ref": "#/components/schemas/LateOrder"
+            },
+            "title": "Late Orders",
+            "type": "array"
+          },
+          "machine_kwh": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Energy per machine id [kWh]",
+            "title": "Machine Kwh",
+            "type": "object",
+            "x-unit": "kWh"
+          },
+          "machine_utilization_pct": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Busy share of the horizon per machine id [%]",
+            "title": "Machine Utilization Pct",
+            "type": "object",
+            "x-unit": "%"
+          },
+          "makespan_hours": {
+            "description": "End of the last operation, from horizon start [h]",
+            "title": "Makespan Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "material_yield_pct": {
+            "description": "good / (good + waste) [%]",
+            "title": "Material Yield Pct",
+            "type": "number",
+            "x-unit": "%"
+          },
+          "max_demand_kw": {
+            "description": "Maximum average demand over one slot [kW]",
+            "title": "Max Demand Kw",
+            "type": "number",
+            "x-unit": "kW"
+          },
+          "off_peak_kwh": {
+            "description": "Energy in OFF_PEAK tariff periods [kWh]",
+            "title": "Off Peak Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "orders_on_time": {
+            "description": "Orders finished by their due time [count]",
+            "title": "Orders On Time",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "orders_total": {
+            "description": "Orders in the plan [count]",
+            "title": "Orders Total",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "peak_kwh": {
+            "description": "Energy in PEAK tariff periods [kWh]",
+            "title": "Peak Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "peak_share_pct": {
+            "description": "Share of energy drawn in PEAK periods [%]",
+            "title": "Peak Share Pct",
+            "type": "number",
+            "x-unit": "%"
+          },
+          "process_kwh": {
+            "description": "Electricity of production operations [kWh]",
+            "title": "Process Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "purge_kg": {
+            "description": "Changeover purge material [kg]",
+            "title": "Purge Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "scrap_kg": {
+            "description": "Process scrap [kg]",
+            "title": "Scrap Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "shoulder_kwh": {
+            "description": "Energy in SHOULDER tariff periods [kWh]",
+            "title": "Shoulder Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "total_kwh": {
+            "description": "Total electricity (process + changeovers) [kWh]",
+            "title": "Total Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "units_finished": {
+            "description": "Units completed through finishing [units]",
+            "title": "Units Finished",
+            "type": "integer",
+            "x-unit": "units"
+          },
+          "waste_kg": {
+            "description": "Scrap + changeover purge [kg]",
+            "title": "Waste Kg",
+            "type": "number",
+            "x-unit": "kg"
+          }
+        },
+        "required": [
+          "total_kwh",
+          "process_kwh",
+          "changeover_kwh",
+          "electricity_cost_jod",
+          "avg_price_jod_per_kwh",
+          "peak_kwh",
+          "shoulder_kwh",
+          "off_peak_kwh",
+          "peak_share_pct",
+          "max_demand_kw",
+          "waste_kg",
+          "scrap_kg",
+          "purge_kg",
+          "good_output_kg",
+          "units_finished",
+          "material_yield_pct",
+          "energy_intensity_kwh_per_kg",
+          "energy_intensity_kwh_per_1000_units",
+          "changeover_count",
+          "changeover_hours",
+          "makespan_hours",
+          "late_orders",
+          "orders_on_time",
+          "orders_total",
+          "machine_kwh",
+          "machine_utilization_pct",
+          "horizon_hours",
+          "co2e",
+          "co2e_status",
+          "hourly_profile"
+        ],
+        "title": "Kpis",
+        "type": "object"
+      },
+      "KwhDecomposition": {
+        "additionalProperties": false,
+        "properties": {
+          "changeover_kwh_delta": {
+            "description": "Change in changeover energy [kWh]",
+            "title": "Changeover Kwh Delta",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "process_kwh_delta": {
+            "description": "Change in process energy [kWh]",
+            "title": "Process Kwh Delta",
+            "type": "number",
+            "x-unit": "kWh"
+          }
+        },
+        "required": [
+          "process_kwh_delta",
+          "changeover_kwh_delta"
+        ],
+        "title": "KwhDecomposition",
+        "type": "object"
+      },
+      "LateOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "late_hours": {
+            "description": "Lateness beyond the due time [h]",
+            "title": "Late Hours",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "late_hours"
+        ],
+        "title": "LateOrder",
+        "type": "object"
+      },
+      "LatestPlanSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_kpis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpiSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/KpiSummary"
+          },
+          "mission_id": {
+            "examples": [
+              "MSN-1a2b3c4d5e"
+            ],
+            "pattern": "^MSN-[0-9a-f]{10}$",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "plan_id": {
+            "examples": [
+              "PLN-1a2b3c4d5e"
+            ],
+            "pattern": "^PLN-[0-9a-f]{10}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING_APPROVAL",
+              "APPROVED",
+              "EXECUTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id",
+          "plan_id",
+          "status",
+          "kpis",
+          "baseline_kpis"
+        ],
+        "title": "LatestPlanSummary",
+        "type": "object"
+      },
+      "LlmStatusBasic": {
+        "additionalProperties": false,
+        "description": "LLM availability when Ollama was not probed (mode 'off') or was unreachable.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "mode": {
+            "description": "Configured LLM mode ('auto' or 'off').",
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Configured Ollama model; null when the LLM is disabled.",
+            "title": "Model"
+          }
+        },
+        "required": [
+          "mode",
+          "available",
+          "model",
+          "detail"
+        ],
+        "title": "LlmStatusBasic",
+        "type": "object"
+      },
+      "LlmStatusProbed": {
+        "additionalProperties": false,
+        "description": "LLM availability after Ollama answered; lists the models installed there.",
+        "properties": {
+          "available": {
+            "description": "True when the configured model is installed.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "installed_models": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Installed Models",
+            "type": "array"
+          },
+          "mode": {
+            "description": "Configured LLM mode ('auto' or 'off').",
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "available",
+          "model",
+          "installed_models",
+          "detail"
+        ],
+        "title": "LlmStatusProbed",
+        "type": "object"
+      },
+      "Machine": {
+        "additionalProperties": false,
+        "properties": {
+          "changeover_kw": {
+            "minimum": 0.0,
+            "title": "Changeover Kw",
+            "type": "number"
+          },
+          "commissioning_year": {
+            "title": "Commissioning Year",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "initial_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Product Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nominal_kw": {
+            "exclusiveMinimum": 0.0,
+            "title": "Nominal Kw",
+            "type": "number"
+          },
+          "stage": {
+            "enum": [
+              "FORMING",
+              "FINISHING"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "standby_kw": {
+            "minimum": 0.0,
+            "title": "Standby Kw",
+            "type": "number"
+          },
+          "technology": {
+            "title": "Technology",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "technology",
+          "commissioning_year",
+          "nominal_kw",
+          "standby_kw",
+          "changeover_kw",
+          "initial_product_id"
+        ],
+        "title": "Machine",
+        "type": "object"
+      },
+      "Material": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_jod_per_kg": {
+            "exclusiveMinimum": 0.0,
+            "title": "Cost Jod Per Kg",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "initial_stock_kg": {
+            "minimum": 0.0,
+            "title": "Initial Stock Kg",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "RESIN",
+              "MASTERBATCH"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "initial_stock_kg",
+          "cost_jod_per_kg"
+        ],
+        "title": "Material",
+        "type": "object"
+      },
+      "MaterialDelivery": {
+        "additionalProperties": false,
+        "properties": {
+          "arrival_hour": {
+            "minimum": 0.0,
+            "title": "Arrival Hour",
+            "type": "number"
+          },
+          "material_id": {
+            "title": "Material Id",
+            "type": "string"
+          },
+          "quantity_kg": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "material_id",
+          "arrival_hour",
+          "quantity_kg"
+        ],
+        "title": "MaterialDelivery",
+        "type": "object"
+      },
+      "Mission": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/StoredMissionConfig"
+          },
+          "created_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Created At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "current_agent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Factory Intelligence Agent",
+                  "Data Quality Agent",
+                  "Energy Intelligence Agent",
+                  "Production Planning Agent",
+                  "Optimization Agent",
+                  "Independent Validation Agent",
+                  "Decision Explanation Agent",
+                  "Human Approval Controller"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agent currently running; null when idle.",
+            "title": "Current Agent"
+          },
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "examples": [
+              "MSN-1a2b3c4d5e"
+            ],
+            "pattern": "^MSN-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "CREATED",
+              "RUNNING",
+              "AWAITING_APPROVAL",
+              "INFEASIBLE",
+              "NO_SOLUTION",
+              "BLOCKED",
+              "FAILED",
+              "APPROVED",
+              "REJECTED",
+              "EXECUTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Updated At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          }
+        },
+        "required": [
+          "id",
+          "dataset_id",
+          "name",
+          "status",
+          "current_agent",
+          "config",
+          "error",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Mission",
+        "type": "object"
+      },
+      "MissionCreate": {
+        "description": "Body of POST /api/missions: a mission configuration plus run options.",
+        "properties": {
+          "created_by": {
+            "default": "planner",
+            "maxLength": 100,
+            "title": "Created By",
+            "type": "string"
+          },
+          "dataset_id": {
+            "default": "demo-plastics-plant",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "name": {
+            "default": "Green optimization mission",
+            "title": "Name",
+            "type": "string"
+          },
+          "run_async": {
+            "default": true,
+            "title": "Run Async",
+            "type": "boolean"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/Scenario",
+            "default": {
+              "deadline_shift_hours": 0.0,
+              "demand_multiplier": 1.0,
+              "enforce_material_constraints": true
+            }
+          },
+          "time_limit_s": {
+            "default": 30.0,
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Time Limit S",
+            "type": "number"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/Weights",
+            "default": {
+              "cost": 5,
+              "energy": 5,
+              "peak": 3,
+              "waste": 5
+            }
+          },
+          "workers": {
+            "default": 8,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "title": "MissionCreate",
+        "type": "object"
+      },
+      "MissionDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "active_plan_id": {
+            "anyOf": [
+              {
+                "examples": [
+                  "PLN-1a2b3c4d5e"
+                ],
+                "pattern": "^PLN-[0-9a-f]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Plan Id"
+          },
+          "baseline_plan_id": {
+            "anyOf": [
+              {
+                "examples": [
+                  "PLN-1a2b3c4d5e"
+                ],
+                "pattern": "^PLN-[0-9a-f]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Plan Id"
+          },
+          "config": {
+            "$ref": "#/components/schemas/StoredMissionConfig"
+          },
+          "created_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Created At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "current_agent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Factory Intelligence Agent",
+                  "Data Quality Agent",
+                  "Energy Intelligence Agent",
+                  "Production Planning Agent",
+                  "Optimization Agent",
+                  "Independent Validation Agent",
+                  "Decision Explanation Agent",
+                  "Human Approval Controller"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agent currently running; null when idle.",
+            "title": "Current Agent"
+          },
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "examples": [
+              "MSN-1a2b3c4d5e"
+            ],
+            "pattern": "^MSN-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "CREATED",
+              "RUNNING",
+              "AWAITING_APPROVAL",
+              "INFEASIBLE",
+              "NO_SOLUTION",
+              "BLOCKED",
+              "FAILED",
+              "APPROVED",
+              "REJECTED",
+              "EXECUTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Updated At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          }
+        },
+        "required": [
+          "id",
+          "dataset_id",
+          "name",
+          "status",
+          "current_agent",
+          "config",
+          "error",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "plans",
+          "active_plan_id",
+          "baseline_plan_id"
+        ],
+        "title": "MissionDetail",
+        "type": "object"
+      },
+      "MissionTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "mission": {
+            "$ref": "#/components/schemas/Mission"
+          },
+          "pipeline": {
+            "items": {
+              "enum": [
+                "Factory Intelligence Agent",
+                "Data Quality Agent",
+                "Energy Intelligence Agent",
+                "Production Planning Agent",
+                "Optimization Agent",
+                "Independent Validation Agent",
+                "Decision Explanation Agent",
+                "Human Approval Controller"
+              ],
+              "type": "string"
+            },
+            "title": "Pipeline",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRunTrace"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mission",
+          "pipeline",
+          "runs"
+        ],
+        "title": "MissionTrace",
+        "type": "object"
+      },
+      "Modification": {
+        "description": "A human edit to one operation of a plan.",
+        "properties": {
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New machine; null keeps the current machine.",
+            "title": "Machine Id"
+          },
+          "op_id": {
+            "description": "Operation id, e.g. 'SO-104/FORM'.",
+            "title": "Op Id",
+            "type": "string"
+          },
+          "start_hour": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New start, hours from horizon start; rounded to the nearest slot. Null keeps the current start. [h]",
+            "title": "Start Hour",
+            "x-unit": "h"
+          }
+        },
+        "required": [
+          "op_id"
+        ],
+        "title": "Modification",
+        "type": "object"
+      },
+      "ModifiedPlanExplanation": {
+        "additionalProperties": false,
+        "description": "Explanation stored with a MODIFIED (human-edited) plan.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedModification"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "const": "deterministic",
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source",
+          "comparison",
+          "changes"
+        ],
+        "title": "ModifiedPlanExplanation",
+        "type": "object"
+      },
+      "NotValidated": {
+        "additionalProperties": false,
+        "description": "Empty object: the plan was stored without validation (baseline of a mission whose solve failed).",
+        "properties": {},
+        "title": "NotValidated",
+        "type": "object"
+      },
+      "ObjectiveCheck": {
+        "additionalProperties": false,
+        "description": "C11: solver objective reproduced from the schedule.",
+        "properties": {
+          "checked": {
+            "description": "Items examined [count]",
+            "title": "Checked",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/ObjectiveReconciliation"
+          },
+          "id": {
+            "description": "Check id, e.g. 'C4'.",
+            "pattern": "^C\\d+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "violation_count": {
+            "description": "Total violations (may exceed the listed messages) [count]",
+            "title": "Violation Count",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "violations": {
+            "description": "Up to 50 violation messages.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "passed",
+          "checked",
+          "violations",
+          "violation_count",
+          "detail"
+        ],
+        "title": "ObjectiveCheck",
+        "type": "object"
+      },
+      "ObjectiveReconciliation": {
+        "additionalProperties": false,
+        "description": "CP-SAT objective recomputed from the schedule (fils-equivalent integer terms).",
+        "properties": {
+          "changeover_terms": {
+            "description": "Changeover energy, purge and cost terms [fils-eq]",
+            "title": "Changeover Terms",
+            "type": "integer",
+            "x-unit": "fils-eq"
+          },
+          "machine_terms": {
+            "description": "Energy and scrap terms of machine choices [fils-eq]",
+            "title": "Machine Terms",
+            "type": "integer",
+            "x-unit": "fils-eq"
+          },
+          "timing_terms": {
+            "description": "Time-of-use cost and peak terms [fils-eq]",
+            "title": "Timing Terms",
+            "type": "integer",
+            "x-unit": "fils-eq"
+          },
+          "total": {
+            "description": "Objective total [fils-eq]",
+            "title": "Total",
+            "type": "integer",
+            "x-unit": "fils-eq"
+          }
+        },
+        "required": [
+          "timing_terms",
+          "machine_terms",
+          "changeover_terms",
+          "total"
+        ],
+        "title": "ObjectiveReconciliation",
+        "type": "object"
+      },
+      "OptimizedPlanExplanation": {
+        "additionalProperties": false,
+        "description": "Explanation stored with an OPTIMIZED plan.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PlanChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no valid baseline exists."
+          },
+          "deterministic_text": {
+            "description": "Number-exact narrative computed without an LLM.",
+            "title": "Deterministic Text",
+            "type": "string"
+          },
+          "llm_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Detail"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LLM model used, if any.",
+            "title": "Model"
+          },
+          "source": {
+            "enum": [
+              "deterministic",
+              "llm"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "Narrative shown to users (LLM phrasing only if it passed numeric grounding).",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deterministic_text",
+          "text",
+          "source",
+          "model",
+          "llm_detail",
+          "comparison",
+          "changes"
+        ],
+        "title": "OptimizedPlanExplanation",
+        "type": "object"
+      },
+      "Order": {
+        "additionalProperties": false,
+        "properties": {
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "due_hour": {
+            "exclusiveMinimum": 0.0,
+            "title": "Due Hour",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "priority": {
+            "default": "NORMAL",
+            "enum": [
+              "NORMAL",
+              "HIGH"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "quantity_units": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity Units",
+            "type": "integer"
+          },
+          "release_hour": {
+            "minimum": 0.0,
+            "title": "Release Hour",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "product_id",
+          "customer",
+          "quantity_units",
+          "release_hour",
+          "due_hour",
+          "priority"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
+      "Overview": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/OverviewCounts"
+          },
+          "executions": {
+            "title": "Executions",
+            "type": "integer"
+          },
+          "factory": {
+            "$ref": "#/components/schemas/FactoryInfo"
+          },
+          "latest_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPlanSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "llm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LlmStatusProbed"
+              },
+              {
+                "$ref": "#/components/schemas/LlmStatusBasic"
+              }
+            ],
+            "title": "Llm"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/Machine"
+            },
+            "title": "Machines",
+            "type": "array"
+          },
+          "pending_approvals": {
+            "title": "Pending Approvals",
+            "type": "integer"
+          },
+          "recent_missions": {
+            "description": "Up to 10 most recent missions.",
+            "items": {
+              "$ref": "#/components/schemas/Mission"
+            },
+            "title": "Recent Missions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "factory",
+          "counts",
+          "machines",
+          "recent_missions",
+          "latest_plan",
+          "pending_approvals",
+          "executions",
+          "llm"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "OverviewCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "machines": {
+            "title": "Machines",
+            "type": "integer"
+          },
+          "maintenance_windows": {
+            "title": "Maintenance Windows",
+            "type": "integer"
+          },
+          "materials": {
+            "title": "Materials",
+            "type": "integer"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "products": {
+            "title": "Products",
+            "type": "integer"
+          },
+          "units_ordered": {
+            "description": "Sum of ordered quantities [units]",
+            "title": "Units Ordered",
+            "type": "integer",
+            "x-unit": "units"
+          }
+        },
+        "required": [
+          "machines",
+          "products",
+          "orders",
+          "materials",
+          "units_ordered",
+          "maintenance_windows"
+        ],
+        "title": "OverviewCounts",
+        "type": "object"
+      },
+      "Plan": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment": {
+            "additionalProperties": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "description": "op_id -> [machine_id, start slot].",
+            "title": "Assignment",
+            "type": "object"
+          },
+          "created_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Created At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptimizedPlanExplanation"
+              },
+              {
+                "$ref": "#/components/schemas/ModifiedPlanExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for BASELINE plans.",
+            "title": "Explanation"
+          },
+          "id": {
+            "examples": [
+              "PLN-1a2b3c4d5e"
+            ],
+            "pattern": "^PLN-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "BASELINE",
+              "OPTIMIZED",
+              "MODIFIED"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/Kpis"
+          },
+          "mission_id": {
+            "examples": [
+              "MSN-1a2b3c4d5e"
+            ],
+            "pattern": "^MSN-[0-9a-f]{10}$",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "examples": [
+                  "PLN-1a2b3c4d5e"
+                ],
+                "pattern": "^PLN-[0-9a-f]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plan this one was modified from.",
+            "title": "Parent Id"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "solver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolverResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for BASELINE plans."
+          },
+          "status": {
+            "enum": [
+              "REFERENCE",
+              "PENDING_APPROVAL",
+              "INVALID",
+              "APPROVED",
+              "REJECTED",
+              "SUPERSEDED",
+              "EXECUTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanValidation"
+              },
+              {
+                "$ref": "#/components/schemas/NotValidated"
+              }
+            ],
+            "title": "Validation"
+          },
+          "version": {
+            "description": "Plan version within the mission (1 = solver output).",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "mission_id",
+          "kind",
+          "version",
+          "parent_id",
+          "status",
+          "assignment",
+          "schedule",
+          "kpis",
+          "validation",
+          "solver",
+          "explanation",
+          "created_at"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
+      "PlanChange": {
+        "additionalProperties": false,
+        "description": "Operation moved by the optimizer relative to the baseline.",
+        "properties": {
+          "baseline_machine": {
+            "title": "Baseline Machine",
+            "type": "string"
+          },
+          "baseline_start_h": {
+            "description": "Baseline start [h]",
+            "title": "Baseline Start H",
+            "type": "number",
+            "x-unit": "h"
+          },
+          "machine_changed": {
+            "title": "Machine Changed",
+            "type": "boolean"
+          },
+          "op": {
+            "title": "Op",
+            "type": "string"
+          },
+          "optimized_machine": {
+            "title": "Optimized Machine",
+            "type": "string"
+          },
+          "optimized_start_h": {
+            "description": "Optimized start [h]",
+            "title": "Optimized Start H",
+            "type": "number",
+            "x-unit": "h"
+          }
+        },
+        "required": [
+          "op",
+          "baseline_machine",
+          "optimized_machine",
+          "baseline_start_h",
+          "optimized_start_h",
+          "machine_changed"
+        ],
+        "title": "PlanChange",
+        "type": "object"
+      },
+      "PlanDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "BASELINE plan of the same mission, if any."
+          },
+          "decisions": {
+            "description": "All decisions of the mission, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecord"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanExecution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          }
+        },
+        "required": [
+          "plan",
+          "baseline",
+          "decisions",
+          "execution"
+        ],
+        "title": "PlanDetail",
+        "type": "object"
+      },
+      "PlanExecution": {
+        "additionalProperties": false,
+        "description": "Execution record as embedded in a plan detail.",
+        "properties": {
+          "created_at": {
+            "description": "UTC, naive ISO-8601.",
+            "examples": [
+              "2026-12-03T14:30:51.123456"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+            "title": "Created At",
+            "type": "string",
+            "x-timezone": "UTC, naive (no offset)"
+          },
+          "dispatch_list": {
+            "items": {
+              "$ref": "#/components/schemas/DispatchItem"
+            },
+            "title": "Dispatch List",
+            "type": "array"
+          },
+          "id": {
+            "examples": [
+              "EXE-1a2b3c4d5e"
+            ],
+            "pattern": "^EXE-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "impact": {
+            "$ref": "#/components/schemas/ExecutionImpact"
+          },
+          "released_by": {
+            "title": "Released By",
+            "type": "string"
+          },
+          "status": {
+            "const": "RELEASED_SIMULATED",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "released_by",
+          "status",
+          "created_at",
+          "dispatch_list",
+          "impact"
+        ],
+        "title": "PlanExecution",
+        "type": "object"
+      },
+      "PlanModified": {
+        "additionalProperties": false,
+        "description": "Result of MODIFY: a new plan version, independently revalidated.",
+        "properties": {
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "integer"
+          },
+          "failed_checks": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ConstraintCheck"
+                },
+                {
+                  "$ref": "#/components/schemas/ObjectiveCheck"
+                },
+                {
+                  "$ref": "#/components/schemas/SolverStatusCheck"
+                }
+              ]
+            },
+            "title": "Failed Checks",
+            "type": "array"
+          },
+          "new_plan_id": {
+            "examples": [
+              "PLN-1a2b3c4d5e"
+            ],
+            "pattern": "^PLN-[0-9a-f]{10}$",
+            "title": "New Plan Id",
+            "type": "string"
+          },
+          "new_plan_status": {
+            "enum": [
+              "PENDING_APPROVAL",
+              "INVALID"
+            ],
+            "title": "New Plan Status",
+            "type": "string"
+          },
+          "validation_passed": {
+            "title": "Validation Passed",
+            "type": "boolean"
+          },
+          "validation_summary": {
+            "title": "Validation Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "new_plan_id",
+          "new_plan_status",
+          "validation_passed",
+          "validation_summary",
+          "failed_checks"
+        ],
+        "title": "PlanModified",
+        "type": "object"
+      },
+      "PlanSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "examples": [
+              "PLN-1a2b3c4d5e"
+            ],
+            "pattern": "^PLN-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "BASELINE",
+              "OPTIMIZED",
+              "MODIFIED"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "examples": [
+                  "PLN-1a2b3c4d5e"
+                ],
+                "pattern": "^PLN-[0-9a-f]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "status": {
+            "enum": [
+              "REFERENCE",
+              "PENDING_APPROVAL",
+              "INVALID",
+              "APPROVED",
+              "REJECTED",
+              "SUPERSEDED",
+              "EXECUTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "validation_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the plan was stored without validation.",
+            "title": "Validation Passed"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "version",
+          "status",
+          "parent_id",
+          "validation_passed"
+        ],
+        "title": "PlanSummary",
+        "type": "object"
+      },
+      "PlanValidation": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ConstraintCheck"
+                },
+                {
+                  "$ref": "#/components/schemas/ObjectiveCheck"
+                },
+                {
+                  "$ref": "#/components/schemas/SolverStatusCheck"
+                }
+              ]
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "passed": {
+            "description": "True only when every check passed.",
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passed",
+          "checks",
+          "summary"
+        ],
+        "title": "PlanValidation",
+        "type": "object"
+      },
+      "Product": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "masterbatch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masterbatch Id"
+          },
+          "masterbatch_ratio": {
+            "default": 0.0,
+            "exclusiveMaximum": 0.2,
+            "minimum": 0.0,
+            "title": "Masterbatch Ratio",
+            "type": "number"
+          },
+          "mold_family": {
+            "title": "Mold Family",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "resin_id": {
+            "title": "Resin Id",
+            "type": "string"
+          },
+          "unit_mass_g": {
+            "exclusiveMinimum": 0.0,
+            "title": "Unit Mass G",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mold_family",
+          "color",
+          "unit_mass_g",
+          "resin_id",
+          "masterbatch_id",
+          "masterbatch_ratio"
+        ],
+        "title": "Product",
+        "type": "object"
+      },
+      "RequestValidationErrorResponse": {
+        "additionalProperties": false,
+        "description": "422 body when the request does not match the declared request schema.",
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RequestValidationErrorResponse",
+        "type": "object"
+      },
+      "Routing": {
+        "additionalProperties": false,
+        "properties": {
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "rate_units_per_hour": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rate Units Per Hour",
+            "type": "number"
+          },
+          "run_kw": {
+            "exclusiveMinimum": 0.0,
+            "title": "Run Kw",
+            "type": "number"
+          },
+          "scrap_rate": {
+            "exclusiveMaximum": 0.5,
+            "minimum": 0.0,
+            "title": "Scrap Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "product_id",
+          "machine_id",
+          "rate_units_per_hour",
+          "run_kw",
+          "scrap_rate"
+        ],
+        "title": "Routing",
+        "type": "object"
+      },
+      "Scenario": {
+        "properties": {
+          "deadline_shift_hours": {
+            "default": 0.0,
+            "maximum": 48.0,
+            "minimum": -48.0,
+            "title": "Deadline Shift Hours",
+            "type": "number"
+          },
+          "demand_multiplier": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 3.0,
+            "title": "Demand Multiplier",
+            "type": "number"
+          },
+          "enforce_material_constraints": {
+            "default": true,
+            "title": "Enforce Material Constraints",
+            "type": "boolean"
+          }
+        },
+        "title": "Scenario",
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "changeovers": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledChangeover"
+            },
+            "title": "Changeovers",
+            "type": "array"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledOperation"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "operations",
+          "changeovers"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
+      "ScheduledChangeover": {
+        "additionalProperties": false,
+        "properties": {
+          "before_op_id": {
+            "title": "Before Op Id",
+            "type": "string"
+          },
+          "end": {
+            "description": "End slot (exclusive); equals start for zero-time purges [slot]",
+            "title": "End",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "from_product_id": {
+            "title": "From Product Id",
+            "type": "string"
+          },
+          "kwh": {
+            "description": "Changeover energy [kWh]",
+            "title": "Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "Changeover duration from the changeover table [min]",
+            "title": "Minutes",
+            "type": "integer",
+            "x-unit": "min"
+          },
+          "purge_kg": {
+            "description": "Purged material [kg]",
+            "title": "Purge Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "start": {
+            "description": "Start slot [slot]",
+            "title": "Start",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "to_product_id": {
+            "title": "To Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "machine_id",
+          "from_product_id",
+          "to_product_id",
+          "before_op_id",
+          "start",
+          "end",
+          "minutes",
+          "kwh",
+          "purge_kg"
+        ],
+        "title": "ScheduledChangeover",
+        "type": "object"
+      },
+      "ScheduledOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "description": "Order due slot (deadline of the finishing stage) [slot]",
+            "title": "Due",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "duration": {
+            "description": "Processing duration [slot]",
+            "title": "Duration",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "end": {
+            "description": "End slot (exclusive) [slot]",
+            "title": "End",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "kwh": {
+            "description": "Process energy [kWh]",
+            "title": "Kwh",
+            "type": "number",
+            "x-unit": "kWh"
+          },
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "material_kg": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Material consumed per material id, incl. scrap [kg]",
+            "title": "Material Kg",
+            "type": "object",
+            "x-unit": "kg"
+          },
+          "op_id": {
+            "description": "'<order id>/FORM' or '<order id>/FIN'.",
+            "title": "Op Id",
+            "type": "string"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Units processed [units]",
+            "title": "Quantity",
+            "type": "integer",
+            "x-unit": "units"
+          },
+          "release": {
+            "description": "Order release slot [slot]",
+            "title": "Release",
+            "type": "integer",
+            "x-unit": "slot"
+          },
+          "run_kw": {
+            "description": "Running power [kW]",
+            "title": "Run Kw",
+            "type": "number",
+            "x-unit": "kW"
+          },
+          "scrap_kg": {
+            "description": "Scrap produced [kg]",
+            "title": "Scrap Kg",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "stage": {
+            "enum": [
+              "FORMING",
+              "FINISHING"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "start": {
+            "description": "Start slot [slot]",
+            "title": "Start",
+            "type": "integer",
+            "x-unit": "slot"
+          }
+        },
+        "required": [
+          "op_id",
+          "order_id",
+          "product_id",
+          "stage",
+          "machine_id",
+          "start",
+          "end",
+          "duration",
+          "quantity",
+          "run_kw",
+          "kwh",
+          "scrap_kg",
+          "material_kg",
+          "due",
+          "release"
+        ],
+        "title": "ScheduledOperation",
+        "type": "object"
+      },
+      "SolverResult": {
+        "additionalProperties": false,
+        "description": "CP-SAT run statistics stored with a plan (the raw assignment is stored separately).",
+        "properties": {
+          "best_bound": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Proven lower bound; null without a solution [fils-eq]",
+            "title": "Best Bound",
+            "x-unit": "fils-eq"
+          },
+          "build_time_s": {
+            "description": "Model build time [s]",
+            "title": "Build Time S",
+            "type": "number",
+            "x-unit": "s"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "gap_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative optimality gap; null without a solution [%]",
+            "title": "Gap Pct",
+            "x-unit": "%"
+          },
+          "has_solution": {
+            "title": "Has Solution",
+            "type": "boolean"
+          },
+          "hint_used": {
+            "description": "True when the baseline warm start was supplied.",
+            "title": "Hint Used",
+            "type": "boolean"
+          },
+          "num_branches": {
+            "description": "Search branches [count]",
+            "title": "Num Branches",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "num_conflicts": {
+            "description": "Search conflicts [count]",
+            "title": "Num Conflicts",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "num_constraints": {
+            "description": "Model constraints [count]",
+            "title": "Num Constraints",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "num_variables": {
+            "description": "Model variables [count]",
+            "title": "Num Variables",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "objective_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Objective of the returned solution; null without a solution [fils-eq]",
+            "title": "Objective Value",
+            "x-unit": "fils-eq"
+          },
+          "status": {
+            "enum": [
+              "OPTIMAL",
+              "FEASIBLE",
+              "INFEASIBLE",
+              "UNKNOWN",
+              "MODEL_INVALID"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "structural_issues": {
+            "description": "Operations without any feasible machine window.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Structural Issues",
+            "type": "array"
+          },
+          "time_limit_s": {
+            "description": "Configured time limit [s]",
+            "title": "Time Limit S",
+            "type": "number",
+            "x-unit": "s"
+          },
+          "wall_time_s": {
+            "description": "Solver wall time [s]",
+            "title": "Wall Time S",
+            "type": "number",
+            "x-unit": "s"
+          },
+          "workers": {
+            "description": "Search workers [count]",
+            "title": "Workers",
+            "type": "integer",
+            "x-unit": "count"
+          }
+        },
+        "required": [
+          "engine",
+          "status",
+          "has_solution",
+          "objective_value",
+          "best_bound",
+          "gap_pct",
+          "wall_time_s",
+          "build_time_s",
+          "time_limit_s",
+          "workers",
+          "num_variables",
+          "num_constraints",
+          "num_conflicts",
+          "num_branches",
+          "hint_used",
+          "structural_issues"
+        ],
+        "title": "SolverResult",
+        "type": "object"
+      },
+      "SolverStatusCheck": {
+        "additionalProperties": false,
+        "description": "C12: solver status claim consistent with the proven bound.",
+        "properties": {
+          "checked": {
+            "description": "Items examined [count]",
+            "title": "Checked",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/SolverStatusClaim"
+          },
+          "id": {
+            "description": "Check id, e.g. 'C4'.",
+            "pattern": "^C\\d+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "violation_count": {
+            "description": "Total violations (may exceed the listed messages) [count]",
+            "title": "Violation Count",
+            "type": "integer",
+            "x-unit": "count"
+          },
+          "violations": {
+            "description": "Up to 50 violation messages.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "passed",
+          "checked",
+          "violations",
+          "violation_count",
+          "detail"
+        ],
+        "title": "SolverStatusCheck",
+        "type": "object"
+      },
+      "SolverStatusClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "consistent": {
+            "title": "Consistent",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "OPTIMAL",
+              "FEASIBLE",
+              "INFEASIBLE",
+              "UNKNOWN",
+              "MODEL_INVALID"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "consistent",
+          "note"
+        ],
+        "title": "SolverStatusClaim",
+        "type": "object"
+      },
+      "StoredMissionConfig": {
+        "additionalProperties": false,
+        "description": "Mission configuration as stored and returned: every key is present.",
+        "properties": {
+          "name": {
+            "default": "Green optimization mission",
+            "title": "Name",
+            "type": "string"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/StoredScenario"
+          },
+          "time_limit_s": {
+            "default": 30.0,
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Time Limit S",
+            "type": "number"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/StoredWeights"
+          },
+          "workers": {
+            "default": 8,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "weights",
+          "scenario",
+          "time_limit_s",
+          "workers"
+        ],
+        "title": "StoredMissionConfig",
+        "type": "object"
+      },
+      "StoredModification": {
+        "additionalProperties": false,
+        "description": "A Modification as stored with a decision: every key is present (null = unchanged).",
+        "properties": {
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New machine; null keeps the current machine.",
+            "title": "Machine Id"
+          },
+          "op_id": {
+            "description": "Operation id, e.g. 'SO-104/FORM'.",
+            "title": "Op Id",
+            "type": "string"
+          },
+          "start_hour": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New start, hours from horizon start; rounded to the nearest slot. Null keeps the current start. [h]",
+            "title": "Start Hour",
+            "x-unit": "h"
+          }
+        },
+        "required": [
+          "op_id",
+          "machine_id",
+          "start_hour"
+        ],
+        "title": "StoredModification",
+        "type": "object"
+      },
+      "StoredScenario": {
+        "additionalProperties": false,
+        "description": "Scenario as stored with a mission: every key is present.",
+        "properties": {
+          "deadline_shift_hours": {
+            "default": 0.0,
+            "maximum": 48.0,
+            "minimum": -48.0,
+            "title": "Deadline Shift Hours",
+            "type": "number"
+          },
+          "demand_multiplier": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 3.0,
+            "title": "Demand Multiplier",
+            "type": "number"
+          },
+          "enforce_material_constraints": {
+            "default": true,
+            "title": "Enforce Material Constraints",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "demand_multiplier",
+          "deadline_shift_hours",
+          "enforce_material_constraints"
+        ],
+        "title": "StoredScenario",
+        "type": "object"
+      },
+      "StoredWeights": {
+        "additionalProperties": false,
+        "description": "Objective weights as stored with a mission: every key is present.",
+        "properties": {
+          "cost": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Cost",
+            "type": "integer"
+          },
+          "energy": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Energy",
+            "type": "integer"
+          },
+          "peak": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Peak",
+            "type": "integer"
+          },
+          "waste": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Waste",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost",
+          "energy",
+          "waste",
+          "peak"
+        ],
+        "title": "StoredWeights",
+        "type": "object"
+      },
+      "TariffHour": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "enum": [
+              "PEAK",
+              "SHOULDER",
+              "OFF_PEAK"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "hour": {
+            "description": "Hour index from horizon start [h]",
+            "title": "Hour",
+            "type": "integer",
+            "x-unit": "h"
+          },
+          "price": {
+            "description": "Electricity price at the start of the hour [JOD/kWh]",
+            "title": "Price",
+            "type": "number",
+            "x-unit": "JOD/kWh"
+          }
+        },
+        "required": [
+          "hour",
+          "band",
+          "price"
+        ],
+        "title": "TariffHour",
+        "type": "object"
+      },
+      "TariffPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "enum": [
+              "PEAK",
+              "SHOULDER",
+              "OFF_PEAK"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "end_hour": {
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "End Hour",
+            "type": "number"
+          },
+          "price_jod_per_kwh": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price Jod Per Kwh",
+            "type": "number"
+          },
+          "start_hour": {
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Start Hour",
+            "type": "number"
+          }
+        },
+        "required": [
+          "band",
+          "start_hour",
+          "end_hour",
+          "price_jod_per_kwh"
+        ],
+        "title": "TariffPeriod",
+        "type": "object"
+      },
+      "ToolCallTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "description": "Tool arguments (long lists/strings truncated for readability).",
+            "title": "Arguments",
+            "type": "object"
+          },
+          "duration_ms": {
+            "description": "Tool duration [ms]",
+            "title": "Duration Ms",
+            "type": "integer",
+            "x-unit": "ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tool result (truncated like arguments); null when the tool raised.",
+            "title": "Result"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "tool",
+          "arguments",
+          "result",
+          "status",
+          "duration_ms",
+          "error"
+        ],
+        "title": "ToolCallTrace",
+        "type": "object"
+      },
+      "ValidationIssue": {
+        "additionalProperties": true,
+        "description": "One request-validation problem, as produced by FastAPI / Pydantic.",
+        "properties": {
+          "ctx": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Additional error context; only some error types include it.",
+            "title": "Ctx"
+          },
+          "input": {
+            "$ref": "#/components/schemas/JsonValue",
+            "description": "The rejected input value (always present; may be null)."
+          },
+          "loc": {
+            "description": "Location of the offending value, e.g. ['body', 'action'].",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "description": "Human-readable message.",
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "description": "Pydantic error type, e.g. 'missing' or 'literal_error'.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "loc",
+          "msg",
+          "input"
+        ],
+        "title": "ValidationIssue",
+        "type": "object"
+      },
+      "WasteDecomposition": {
+        "additionalProperties": false,
+        "properties": {
+          "purge_kg_delta": {
+            "description": "Change in purge [kg]",
+            "title": "Purge Kg Delta",
+            "type": "number",
+            "x-unit": "kg"
+          },
+          "scrap_kg_delta": {
+            "description": "Change in scrap [kg]",
+            "title": "Scrap Kg Delta",
+            "type": "number",
+            "x-unit": "kg"
+          }
+        },
+        "required": [
+          "scrap_kg_delta",
+          "purge_kg_delta"
+        ],
+        "title": "WasteDecomposition",
+        "type": "object"
+      },
+      "Weights": {
+        "description": "Integer priority weights (0-10) for the scalarised objective.",
+        "properties": {
+          "cost": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Cost",
+            "type": "integer"
+          },
+          "energy": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Energy",
+            "type": "integer"
+          },
+          "peak": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Peak",
+            "type": "integer"
+          },
+          "waste": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Waste",
+            "type": "integer"
+          }
+        },
+        "title": "Weights",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "The Green Industrial Decision Engine: agents + OR-Tools CP-SAT + human approval. All bundled data is synthetic.",
+    "title": "OPTIFACT API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/agents": {
+      "get": {
+        "operationId": "agents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentInfo"
+                  },
+                  "title": "Response Agents",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Agents"
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "operationId": "audit_log",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mission_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "title": "Response Audit Log",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Audit Log"
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "operationId": "list_datasets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetSummary"
+                  },
+                  "title": "Response List Datasets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "List Datasets"
+      }
+    },
+    "/api/datasets/demo/reset": {
+      "post": {
+        "operationId": "reset_demo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetResetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Reset Demo"
+      }
+    },
+    "/api/datasets/{dataset_id}": {
+      "get": {
+        "operationId": "get_dataset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Get Dataset"
+      }
+    },
+    "/api/docs/technical-description.pdf": {
+      "get": {
+        "operationId": "technical_pdf",
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Technical description PDF."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The technical description PDF has not been generated."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Technical Pdf"
+      }
+    },
+    "/api/executions": {
+      "get": {
+        "operationId": "executions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExecutionRecord"
+                  },
+                  "title": "Response Executions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Executions"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/missions": {
+      "get": {
+        "operationId": "list_missions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Mission"
+                  },
+                  "title": "Response List Missions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "List Missions"
+      },
+      "post": {
+        "operationId": "create_mission",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mission"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request conflicts with the current state (e.g. approval gate, mission already running)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Create Mission"
+      }
+    },
+    "/api/missions/{mission_id}": {
+      "get": {
+        "operationId": "get_mission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Get Mission"
+      }
+    },
+    "/api/missions/{mission_id}/trace": {
+      "get": {
+        "operationId": "mission_trace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionTrace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Mission Trace"
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Overview"
+      }
+    },
+    "/api/plans/{plan_id}": {
+      "get": {
+        "operationId": "get_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Get Plan"
+      }
+    },
+    "/api/plans/{plan_id}/decision": {
+      "post": {
+        "operationId": "decide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DecisionRecorded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlanModified"
+                    }
+                  ],
+                  "title": "Response Decide"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request conflicts with the current state (e.g. approval gate, mission already running)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ],
+                  "description": "Either a request-schema violation (detail is a list) or a business-rule violation such as REJECT without a reason (detail is a string).",
+                  "title": "Response 422 Decide"
+                }
+              }
+            },
+            "description": "Schema violation (list detail) or business-rule violation (string detail)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Approval workflow failed unexpectedly."
+          }
+        },
+        "summary": "Decide"
+      }
+    },
+    "/api/plans/{plan_id}/execute": {
+      "post": {
+        "operationId": "execute",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecuteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request conflicts with the current state (e.g. approval gate, mission already running)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Approval workflow failed unexpectedly."
+          }
+        },
+        "summary": "Execute"
+      }
+    },
+    "/api/plans/{plan_id}/report.{fmt}": {
+      "get": {
+        "operationId": "report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fmt",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx",
+                "csv"
+              ],
+              "title": "Fmt",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Plan report file (attachment)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Report"
+      }
+    }
+  }
+}

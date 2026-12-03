@@ -1,0 +1,744 @@
+{
+  "$defs": {
+    "Changeover": {
+      "additionalProperties": false,
+      "properties": {
+        "from_product_id": {
+          "title": "From Product Id",
+          "type": "string"
+        },
+        "minutes": {
+          "minimum": 0,
+          "title": "Minutes",
+          "type": "integer"
+        },
+        "purge_kg": {
+          "minimum": 0,
+          "title": "Purge Kg",
+          "type": "number"
+        },
+        "to_product_id": {
+          "title": "To Product Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_product_id",
+        "to_product_id",
+        "minutes",
+        "purge_kg"
+      ],
+      "title": "Changeover",
+      "type": "object"
+    },
+    "DatasetDerived": {
+      "additionalProperties": false,
+      "description": "Values derived from the dataset by the planning model (not stored inputs).",
+      "properties": {
+        "horizon_slots": {
+          "description": "Planning horizon length [slot]",
+          "title": "Horizon Slots",
+          "type": "integer",
+          "x-unit": "slot"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/DerivedOperation"
+          },
+          "title": "Operations",
+          "type": "array"
+        },
+        "tariff_by_hour": {
+          "items": {
+            "$ref": "#/$defs/TariffHour"
+          },
+          "title": "Tariff By Hour",
+          "type": "array"
+        }
+      },
+      "required": [
+        "horizon_slots",
+        "tariff_by_hour",
+        "operations"
+      ],
+      "title": "DatasetDerived",
+      "type": "object"
+    },
+    "DerivedOperation": {
+      "additionalProperties": false,
+      "properties": {
+        "op_id": {
+          "title": "Op Id",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/DerivedOperationOption"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "stage": {
+          "enum": [
+            "FORMING",
+            "FINISHING"
+          ],
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op_id",
+        "stage",
+        "options"
+      ],
+      "title": "DerivedOperation",
+      "type": "object"
+    },
+    "DerivedOperationOption": {
+      "additionalProperties": false,
+      "properties": {
+        "hours": {
+          "description": "Processing time on the slot grid [h]",
+          "title": "Hours",
+          "type": "number",
+          "x-unit": "h"
+        },
+        "kwh": {
+          "description": "Process energy [kWh]",
+          "title": "Kwh",
+          "type": "number",
+          "x-unit": "kWh"
+        },
+        "kwh_per_1000_units": {
+          "description": "Specific energy [kWh/1000 units]",
+          "title": "Kwh Per 1000 Units",
+          "type": "number",
+          "x-unit": "kWh/1000 units"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "scrap_kg": {
+          "description": "Scrap produced [kg]",
+          "title": "Scrap Kg",
+          "type": "number",
+          "x-unit": "kg"
+        }
+      },
+      "required": [
+        "machine_id",
+        "hours",
+        "kwh",
+        "kwh_per_1000_units",
+        "scrap_kg"
+      ],
+      "title": "DerivedOperationOption",
+      "type": "object"
+    },
+    "Downtime": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "end_hour": {
+          "exclusiveMinimum": 0,
+          "title": "End Hour",
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "MAINTENANCE",
+            "UNSTAFFED"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "start_hour": {
+          "minimum": 0,
+          "title": "Start Hour",
+          "type": "number"
+        }
+      },
+      "required": [
+        "machine_id",
+        "start_hour",
+        "end_hour",
+        "kind",
+        "description"
+      ],
+      "title": "Downtime",
+      "type": "object"
+    },
+    "FactoryInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "default": "JOD",
+          "title": "Currency",
+          "type": "string"
+        },
+        "data_notice": {
+          "title": "Data Notice",
+          "type": "string"
+        },
+        "emission_factor_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Emission Factor Source"
+        },
+        "grid_emission_factor_kg_per_kwh": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grid Emission Factor Kg Per Kwh"
+        },
+        "horizon_hours": {
+          "exclusiveMinimum": 0,
+          "maximum": 336,
+          "title": "Horizon Hours",
+          "type": "integer"
+        },
+        "horizon_start": {
+          "description": "Start of the planning horizon (slot 0), plant-local.",
+          "examples": [
+            "2026-01-05T00:00:00"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?(Z|[+-][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{6})?)?)?$",
+          "title": "Horizon Start",
+          "type": "string",
+          "x-timezone": "plant-local; offset only if the dataset's horizon_start has one"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "is_synthetic": {
+          "default": true,
+          "title": "Is Synthetic",
+          "type": "boolean"
+        },
+        "location_label": {
+          "title": "Location Label",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sector": {
+          "title": "Sector",
+          "type": "string"
+        },
+        "slot_minutes": {
+          "default": 15,
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "title": "Slot Minutes",
+          "type": "integer"
+        },
+        "tariff_notice": {
+          "default": "",
+          "title": "Tariff Notice",
+          "type": "string"
+        },
+        "transfer_lag_minutes": {
+          "default": 30,
+          "minimum": 0,
+          "title": "Transfer Lag Minutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "sector",
+        "location_label",
+        "currency",
+        "is_synthetic",
+        "data_notice",
+        "horizon_start",
+        "horizon_hours",
+        "slot_minutes",
+        "transfer_lag_minutes",
+        "grid_emission_factor_kg_per_kwh",
+        "emission_factor_source",
+        "tariff_notice"
+      ],
+      "title": "FactoryInfo",
+      "type": "object"
+    },
+    "Machine": {
+      "additionalProperties": false,
+      "properties": {
+        "changeover_kw": {
+          "minimum": 0,
+          "title": "Changeover Kw",
+          "type": "number"
+        },
+        "commissioning_year": {
+          "title": "Commissioning Year",
+          "type": "integer"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "initial_product_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial Product Id"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "nominal_kw": {
+          "exclusiveMinimum": 0,
+          "title": "Nominal Kw",
+          "type": "number"
+        },
+        "stage": {
+          "enum": [
+            "FORMING",
+            "FINISHING"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "standby_kw": {
+          "minimum": 0,
+          "title": "Standby Kw",
+          "type": "number"
+        },
+        "technology": {
+          "title": "Technology",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "stage",
+        "technology",
+        "commissioning_year",
+        "nominal_kw",
+        "standby_kw",
+        "changeover_kw",
+        "initial_product_id"
+      ],
+      "title": "Machine",
+      "type": "object"
+    },
+    "Material": {
+      "additionalProperties": false,
+      "properties": {
+        "cost_jod_per_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Cost Jod Per Kg",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "initial_stock_kg": {
+          "minimum": 0,
+          "title": "Initial Stock Kg",
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "RESIN",
+            "MASTERBATCH"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "initial_stock_kg",
+        "cost_jod_per_kg"
+      ],
+      "title": "Material",
+      "type": "object"
+    },
+    "MaterialDelivery": {
+      "additionalProperties": false,
+      "properties": {
+        "arrival_hour": {
+          "minimum": 0,
+          "title": "Arrival Hour",
+          "type": "number"
+        },
+        "material_id": {
+          "title": "Material Id",
+          "type": "string"
+        },
+        "quantity_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Quantity Kg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "material_id",
+        "arrival_hour",
+        "quantity_kg"
+      ],
+      "title": "MaterialDelivery",
+      "type": "object"
+    },
+    "Order": {
+      "additionalProperties": false,
+      "properties": {
+        "customer": {
+          "title": "Customer",
+          "type": "string"
+        },
+        "due_hour": {
+          "exclusiveMinimum": 0,
+          "title": "Due Hour",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "priority": {
+          "default": "NORMAL",
+          "enum": [
+            "NORMAL",
+            "HIGH"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "product_id": {
+          "title": "Product Id",
+          "type": "string"
+        },
+        "quantity_units": {
+          "exclusiveMinimum": 0,
+          "title": "Quantity Units",
+          "type": "integer"
+        },
+        "release_hour": {
+          "minimum": 0,
+          "title": "Release Hour",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "product_id",
+        "customer",
+        "quantity_units",
+        "release_hour",
+        "due_hour",
+        "priority"
+      ],
+      "title": "Order",
+      "type": "object"
+    },
+    "Product": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "title": "Color",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "masterbatch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Masterbatch Id"
+        },
+        "masterbatch_ratio": {
+          "default": 0.0,
+          "exclusiveMaximum": 0.2,
+          "minimum": 0,
+          "title": "Masterbatch Ratio",
+          "type": "number"
+        },
+        "mold_family": {
+          "title": "Mold Family",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "resin_id": {
+          "title": "Resin Id",
+          "type": "string"
+        },
+        "unit_mass_g": {
+          "exclusiveMinimum": 0,
+          "title": "Unit Mass G",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mold_family",
+        "color",
+        "unit_mass_g",
+        "resin_id",
+        "masterbatch_id",
+        "masterbatch_ratio"
+      ],
+      "title": "Product",
+      "type": "object"
+    },
+    "Routing": {
+      "additionalProperties": false,
+      "properties": {
+        "machine_id": {
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "product_id": {
+          "title": "Product Id",
+          "type": "string"
+        },
+        "rate_units_per_hour": {
+          "exclusiveMinimum": 0,
+          "title": "Rate Units Per Hour",
+          "type": "number"
+        },
+        "run_kw": {
+          "exclusiveMinimum": 0,
+          "title": "Run Kw",
+          "type": "number"
+        },
+        "scrap_rate": {
+          "exclusiveMaximum": 0.5,
+          "minimum": 0,
+          "title": "Scrap Rate",
+          "type": "number"
+        }
+      },
+      "required": [
+        "product_id",
+        "machine_id",
+        "rate_units_per_hour",
+        "run_kw",
+        "scrap_rate"
+      ],
+      "title": "Routing",
+      "type": "object"
+    },
+    "TariffHour": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "enum": [
+            "PEAK",
+            "SHOULDER",
+            "OFF_PEAK"
+          ],
+          "title": "Band",
+          "type": "string"
+        },
+        "hour": {
+          "description": "Hour index from horizon start [h]",
+          "title": "Hour",
+          "type": "integer",
+          "x-unit": "h"
+        },
+        "price": {
+          "description": "Electricity price at the start of the hour [JOD/kWh]",
+          "title": "Price",
+          "type": "number",
+          "x-unit": "JOD/kWh"
+        }
+      },
+      "required": [
+        "hour",
+        "band",
+        "price"
+      ],
+      "title": "TariffHour",
+      "type": "object"
+    },
+    "TariffPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "enum": [
+            "PEAK",
+            "SHOULDER",
+            "OFF_PEAK"
+          ],
+          "title": "Band",
+          "type": "string"
+        },
+        "end_hour": {
+          "maximum": 24,
+          "minimum": 0,
+          "title": "End Hour",
+          "type": "number"
+        },
+        "price_jod_per_kwh": {
+          "exclusiveMinimum": 0,
+          "title": "Price Jod Per Kwh",
+          "type": "number"
+        },
+        "start_hour": {
+          "maximum": 24,
+          "minimum": 0,
+          "title": "Start Hour",
+          "type": "number"
+        }
+      },
+      "required": [
+        "band",
+        "start_hour",
+        "end_hour",
+        "price_jod_per_kwh"
+      ],
+      "title": "TariffPeriod",
+      "type": "object"
+    }
+  },
+  "$id": "DatasetDetail.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A full factory dataset (inputs) plus planning-model derived values.",
+  "properties": {
+    "changeovers": {
+      "items": {
+        "$ref": "#/$defs/Changeover"
+      },
+      "title": "Changeovers",
+      "type": "array"
+    },
+    "deliveries": {
+      "items": {
+        "$ref": "#/$defs/MaterialDelivery"
+      },
+      "title": "Deliveries",
+      "type": "array"
+    },
+    "derived": {
+      "$ref": "#/$defs/DatasetDerived"
+    },
+    "downtimes": {
+      "items": {
+        "$ref": "#/$defs/Downtime"
+      },
+      "title": "Downtimes",
+      "type": "array"
+    },
+    "info": {
+      "$ref": "#/$defs/FactoryInfo"
+    },
+    "machines": {
+      "items": {
+        "$ref": "#/$defs/Machine"
+      },
+      "title": "Machines",
+      "type": "array"
+    },
+    "materials": {
+      "items": {
+        "$ref": "#/$defs/Material"
+      },
+      "title": "Materials",
+      "type": "array"
+    },
+    "orders": {
+      "items": {
+        "$ref": "#/$defs/Order"
+      },
+      "title": "Orders",
+      "type": "array"
+    },
+    "products": {
+      "items": {
+        "$ref": "#/$defs/Product"
+      },
+      "title": "Products",
+      "type": "array"
+    },
+    "routings": {
+      "items": {
+        "$ref": "#/$defs/Routing"
+      },
+      "title": "Routings",
+      "type": "array"
+    },
+    "tariff": {
+      "items": {
+        "$ref": "#/$defs/TariffPeriod"
+      },
+      "title": "Tariff",
+      "type": "array"
+    }
+  },
+  "required": [
+    "info",
+    "machines",
+    "products",
+    "routings",
+    "orders",
+    "materials",
+    "deliveries",
+    "tariff",
+    "downtimes",
+    "changeovers",
+    "derived"
+  ],
+  "title": "DatasetDetail",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

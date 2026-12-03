@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "StoredMissionConfig": {
+      "additionalProperties": false,
+      "description": "Mission configuration as stored and returned: every key is present.",
+      "properties": {
+        "name": {
+          "default": "Green optimization mission",
+          "title": "Name",
+          "type": "string"
+        },
+        "scenario": {
+          "$ref": "#/$defs/StoredScenario"
+        },
+        "time_limit_s": {
+          "default": 30.0,
+          "maximum": 600,
+          "minimum": 1,
+          "title": "Time Limit S",
+          "type": "number"
+        },
+        "weights": {
+          "$ref": "#/$defs/StoredWeights"
+        },
+        "workers": {
+          "default": 8,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Workers",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "weights",
+        "scenario",
+        "time_limit_s",
+        "workers"
+      ],
+      "title": "StoredMissionConfig",
+      "type": "object"
+    },
+    "StoredScenario": {
+      "additionalProperties": false,
+      "description": "Scenario as stored with a mission: every key is present.",
+      "properties": {
+        "deadline_shift_hours": {
+          "default": 0.0,
+          "maximum": 48,
+          "minimum": -48,
+          "title": "Deadline Shift Hours",
+          "type": "number"
+        },
+        "demand_multiplier": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "maximum": 3,
+          "title": "Demand Multiplier",
+          "type": "number"
+        },
+        "enforce_material_constraints": {
+          "default": true,
+          "title": "Enforce Material Constraints",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "demand_multiplier",
+        "deadline_shift_hours",
+        "enforce_material_constraints"
+      ],
+      "title": "StoredScenario",
+      "type": "object"
+    },
+    "StoredWeights": {
+      "additionalProperties": false,
+      "description": "Objective weights as stored with a mission: every key is present.",
+      "properties": {
+        "cost": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Cost",
+          "type": "integer"
+        },
+        "energy": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Energy",
+          "type": "integer"
+        },
+        "peak": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Peak",
+          "type": "integer"
+        },
+        "waste": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Waste",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cost",
+        "energy",
+        "waste",
+        "peak"
+      ],
+      "title": "StoredWeights",
+      "type": "object"
+    }
+  },
+  "$id": "Mission.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "$ref": "#/$defs/StoredMissionConfig"
+    },
+    "created_at": {
+      "description": "UTC, naive ISO-8601.",
+      "examples": [
+        "2026-12-03T14:30:51.123456"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+      "title": "Created At",
+      "type": "string",
+      "x-timezone": "UTC, naive (no offset)"
+    },
+    "created_by": {
+      "title": "Created By",
+      "type": "string"
+    },
+    "current_agent": {
+      "anyOf": [
+        {
+          "enum": [
+            "Factory Intelligence Agent",
+            "Data Quality Agent",
+            "Energy Intelligence Agent",
+            "Production Planning Agent",
+            "Optimization Agent",
+            "Independent Validation Agent",
+            "Decision Explanation Agent",
+            "Human Approval Controller"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Agent currently running; null when idle.",
+      "title": "Current Agent"
+    },
+    "dataset_id": {
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    },
+    "id": {
+      "examples": [
+        "MSN-1a2b3c4d5e"
+      ],
+      "pattern": "^MSN-[0-9a-f]{10}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "CREATED",
+        "RUNNING",
+        "AWAITING_APPROVAL",
+        "INFEASIBLE",
+        "NO_SOLUTION",
+        "BLOCKED",
+        "FAILED",
+        "APPROVED",
+        "REJECTED",
+        "EXECUTED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "updated_at": {
+      "description": "UTC, naive ISO-8601.",
+      "examples": [
+        "2026-12-03T14:30:51.123456"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?$",
+      "title": "Updated At",
+      "type": "string",
+      "x-timezone": "UTC, naive (no offset)"
+    }
+  },
+  "required": [
+    "id",
+    "dataset_id",
+    "name",
+    "status",
+    "current_agent",
+    "config",
+    "error",
+    "created_by",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "Mission",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

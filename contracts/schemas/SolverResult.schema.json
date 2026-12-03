@@ -1,0 +1,149 @@
+{
+  "$id": "SolverResult.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "CP-SAT run statistics stored with a plan (the raw assignment is stored separately).",
+  "properties": {
+    "best_bound": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Proven lower bound; null without a solution [fils-eq]",
+      "title": "Best Bound",
+      "x-unit": "fils-eq"
+    },
+    "build_time_s": {
+      "description": "Model build time [s]",
+      "title": "Build Time S",
+      "type": "number",
+      "x-unit": "s"
+    },
+    "engine": {
+      "title": "Engine",
+      "type": "string"
+    },
+    "gap_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Relative optimality gap; null without a solution [%]",
+      "title": "Gap Pct",
+      "x-unit": "%"
+    },
+    "has_solution": {
+      "title": "Has Solution",
+      "type": "boolean"
+    },
+    "hint_used": {
+      "description": "True when the baseline warm start was supplied.",
+      "title": "Hint Used",
+      "type": "boolean"
+    },
+    "num_branches": {
+      "description": "Search branches [count]",
+      "title": "Num Branches",
+      "type": "integer",
+      "x-unit": "count"
+    },
+    "num_conflicts": {
+      "description": "Search conflicts [count]",
+      "title": "Num Conflicts",
+      "type": "integer",
+      "x-unit": "count"
+    },
+    "num_constraints": {
+      "description": "Model constraints [count]",
+      "title": "Num Constraints",
+      "type": "integer",
+      "x-unit": "count"
+    },
+    "num_variables": {
+      "description": "Model variables [count]",
+      "title": "Num Variables",
+      "type": "integer",
+      "x-unit": "count"
+    },
+    "objective_value": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Objective of the returned solution; null without a solution [fils-eq]",
+      "title": "Objective Value",
+      "x-unit": "fils-eq"
+    },
+    "status": {
+      "enum": [
+        "OPTIMAL",
+        "FEASIBLE",
+        "INFEASIBLE",
+        "UNKNOWN",
+        "MODEL_INVALID"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "structural_issues": {
+      "description": "Operations without any feasible machine window.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Structural Issues",
+      "type": "array"
+    },
+    "time_limit_s": {
+      "description": "Configured time limit [s]",
+      "title": "Time Limit S",
+      "type": "number",
+      "x-unit": "s"
+    },
+    "wall_time_s": {
+      "description": "Solver wall time [s]",
+      "title": "Wall Time S",
+      "type": "number",
+      "x-unit": "s"
+    },
+    "workers": {
+      "description": "Search workers [count]",
+      "title": "Workers",
+      "type": "integer",
+      "x-unit": "count"
+    }
+  },
+  "required": [
+    "engine",
+    "status",
+    "has_solution",
+    "objective_value",
+    "best_bound",
+    "gap_pct",
+    "wall_time_s",
+    "build_time_s",
+    "time_limit_s",
+    "workers",
+    "num_variables",
+    "num_constraints",
+    "num_conflicts",
+    "num_branches",
+    "hint_used",
+    "structural_issues"
+  ],
+  "title": "SolverResult",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

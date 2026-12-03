@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "LlmStatusBasic": {
+      "additionalProperties": false,
+      "description": "LLM availability when Ollama was not probed (mode 'off') or was unreachable.",
+      "properties": {
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "mode": {
+          "description": "Configured LLM mode ('auto' or 'off').",
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configured Ollama model; null when the LLM is disabled.",
+          "title": "Model"
+        }
+      },
+      "required": [
+        "mode",
+        "available",
+        "model",
+        "detail"
+      ],
+      "title": "LlmStatusBasic",
+      "type": "object"
+    },
+    "LlmStatusProbed": {
+      "additionalProperties": false,
+      "description": "LLM availability after Ollama answered; lists the models installed there.",
+      "properties": {
+        "available": {
+          "description": "True when the configured model is installed.",
+          "title": "Available",
+          "type": "boolean"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "installed_models": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Installed Models",
+          "type": "array"
+        },
+        "mode": {
+          "description": "Configured LLM mode ('auto' or 'off').",
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "available",
+        "model",
+        "installed_models",
+        "detail"
+      ],
+      "title": "LlmStatusProbed",
+      "type": "object"
+    }
+  },
+  "$id": "HealthResponse.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "agents": {
+      "description": "Agent pipeline in execution order.",
+      "items": {
+        "enum": [
+          "Factory Intelligence Agent",
+          "Data Quality Agent",
+          "Energy Intelligence Agent",
+          "Production Planning Agent",
+          "Optimization Agent",
+          "Independent Validation Agent",
+          "Decision Explanation Agent",
+          "Human Approval Controller"
+        ],
+        "type": "string"
+      },
+      "title": "Agents",
+      "type": "array"
+    },
+    "llm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LlmStatusProbed"
+        },
+        {
+          "$ref": "#/$defs/LlmStatusBasic"
+        }
+      ],
+      "title": "Llm"
+    },
+    "ortools": {
+      "description": "Installed Google OR-Tools version.",
+      "title": "Ortools",
+      "type": "string"
+    },
+    "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "ortools",
+    "llm",
+    "agents"
+  ],
+  "title": "HealthResponse",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "ValidationIssue": {
+      "additionalProperties": true,
+      "description": "One request-validation problem, as produced by FastAPI / Pydantic.",
+      "properties": {
+        "ctx": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional error context; only some error types include it.",
+          "title": "Ctx"
+        },
+        "input": {
+          "$ref": "#/$defs/JsonValue",
+          "description": "The rejected input value (always present; may be null)."
+        },
+        "loc": {
+          "description": "Location of the offending value, e.g. ['body', 'action'].",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Loc",
+          "type": "array"
+        },
+        "msg": {
+          "description": "Human-readable message.",
+          "title": "Msg",
+          "type": "string"
+        },
+        "type": {
+          "description": "Pydantic error type, e.g. 'missing' or 'literal_error'.",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "loc",
+        "msg",
+        "input"
+      ],
+      "title": "ValidationIssue",
+      "type": "object"
+    }
+  },
+  "$id": "RequestValidationErrorResponse.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "422 body when the request does not match the declared request schema.",
+  "properties": {
+    "detail": {
+      "items": {
+        "$ref": "#/$defs/ValidationIssue"
+      },
+      "title": "Detail",
+      "type": "array"
+    }
+  },
+  "required": [
+    "detail"
+  ],
+  "title": "RequestValidationErrorResponse",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

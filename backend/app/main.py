@@ -6,6 +6,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -362,12 +363,54 @@ def technical_pdf() -> FileResponse:
 
 # ------------------------------------------------------------------ static frontend (production build)
 _dist = ROOT / "frontend" / "dist"
-if _dist.exists():
-    app.mount("/assets", StaticFiles(directory=_dist / "assets"), name="assets")
+_MAX_DECODE_ROUNDS = 4  # inspect percent-encoded, double- and triple-encoded forms of the path
 
-    @app.get("/{path:path}", include_in_schema=False)
+
+def resolve_spa_file(dist: Path, path: str) -> Path | None:
+    """Map the SPA catch-all ``path`` (Starlette has already percent-decoded it once) to a file to serve.
+
+    Returns a real file inside ``dist``, or None to fall back to index.html (client-side route).
+    Raises ValueError for any path that is malformed or would leave ``dist``: ``..`` segments
+    (also when encoded or double-encoded), backslashes, absolute / drive / UNC paths, NUL and
+    other control characters, and symlink or junction escapes (checked on the resolved path).
+    """
+    if not path:
+        return None
+    probe = path
+    for _ in range(_MAX_DECODE_ROUNDS):
+        if (probe.startswith("/") or "\\" in probe or ":" in probe
+                or any(ord(c) < 32 or ord(c) == 127 for c in probe)
+                or ".." in probe.split("/")):
+            raise ValueError(f"unsafe SPA path {path!r}")
+        decoded = unquote(probe)
+        if decoded == probe:
+            break
+        probe = decoded
+    else:
+        raise ValueError(f"unsafe SPA path {path!r}")  # still encoded after several rounds
+    try:
+        root = dist.resolve(strict=True)
+        target = (root / path).resolve()  # follows symlinks / junctions
+        if target == root or not target.is_relative_to(root):
+            raise ValueError(f"SPA path {path!r} resolves outside {root}")
+        return target if target.is_file() else None
+    except OSError as exc:  # invalid names on Windows (e.g. '<', '|'), too long, etc.
+        raise ValueError(f"unsafe SPA path {path!r}") from exc
+
+
+def install_spa(application: FastAPI, dist: Path) -> None:
+    """Serve the production frontend build: hashed assets plus an index.html fallback for client routes."""
+    application.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @application.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:
-        f = _dist / path
-        if path and f.is_file():
-            return FileResponse(f)
-        return FileResponse(_dist / "index.html")
+        try:
+            f = resolve_spa_file(dist, path)
+        except ValueError:
+            log.warning("refused SPA path %r", path)
+            raise HTTPException(status_code=404, detail="Not Found") from None
+        return FileResponse(f or dist / "index.html")
+
+
+if _dist.exists():
+    install_spa(app, _dist)

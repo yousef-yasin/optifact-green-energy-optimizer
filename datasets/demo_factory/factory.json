@@ -1,0 +1,16 @@
+{
+  "id": "demo-plastics-plant",
+  "name": "Synthetic Demo Plant: Polymer Packaging Line",
+  "sector": "Plastic packaging (injection & blow molding)",
+  "location_label": "Fictional site (Jordan tariff context, JOD)",
+  "currency": "JOD",
+  "is_synthetic": true,
+  "data_notice": "SYNTHETIC DEMO DATA. Fictional plant created for the OPTIFACT prototype. Not measured at, or supplied by, any real factory. Results are simulations.",
+  "horizon_start": "2026-01-05T00:00:00",
+  "horizon_hours": 72,
+  "slot_minutes": 15,
+  "transfer_lag_minutes": 30,
+  "grid_emission_factor_kg_per_kwh": null,
+  "emission_factor_source": null,
+  "tariff_notice": "Illustrative synthetic time-of-use tariff for demonstration. Not an official NEPCO/EDCO/JEPCO/IDECO rate schedule."
+}

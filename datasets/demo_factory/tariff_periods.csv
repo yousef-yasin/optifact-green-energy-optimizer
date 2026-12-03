@@ -1,0 +1,6 @@
+band,start_hour,end_hour,price_jod_per_kwh
+OFF_PEAK,0.0,7.0,0.068
+SHOULDER,7.0,17.0,0.098
+PEAK,17.0,21.0,0.142
+SHOULDER,21.0,23.0,0.098
+OFF_PEAK,23.0,24.0,0.068

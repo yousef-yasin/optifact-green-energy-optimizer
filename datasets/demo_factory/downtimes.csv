@@ -1,0 +1,12 @@
+machine_id,start_hour,end_hour,kind,description
+BM-01,13.0,17.0,MAINTENANCE,Parison head cleaning (planned)
+IM-02,32.0,38.0,MAINTENANCE,Servo drive inspection & clamp lubrication (planned)
+IM-01,56.0,60.0,MAINTENANCE,Hydraulic oil filter replacement (planned)
+PK-01,0.0,6.0,UNSTAFFED,Night shift not staffed
+PK-01,22.0,30.0,UNSTAFFED,Night shift not staffed
+PK-01,46.0,54.0,UNSTAFFED,Night shift not staffed
+PK-01,70.0,72.0,UNSTAFFED,Night shift not staffed
+PK-02,0.0,6.0,UNSTAFFED,Night shift not staffed
+PK-02,22.0,30.0,UNSTAFFED,Night shift not staffed
+PK-02,46.0,54.0,UNSTAFFED,Night shift not staffed
+PK-02,70.0,72.0,UNSTAFFED,Night shift not staffed

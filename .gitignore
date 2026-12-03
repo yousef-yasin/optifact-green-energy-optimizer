@@ -1,0 +1,44 @@
+# --- Environments / dependencies ---
+backend/.venv/
+.venv/
+venv/
+frontend/node_modules/
+
+# --- Secrets / local config (keep the template) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Databases (runtime state) ---
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# --- Build outputs ---
+frontend/dist/
+*.tsbuildinfo
+
+# --- Caches ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Generated artifacts (regenerate with scripts/run_demo.py) ---
+artifacts/server.log
+artifacts/demo_reports/
+*.log
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

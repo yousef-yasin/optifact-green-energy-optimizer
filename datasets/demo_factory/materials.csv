@@ -1,0 +1,6 @@
+id,name,kind,initial_stock_kg,cost_jod_per_kg
+PP-H,Polypropylene homopolymer resin,RESIN,1600.0,1.15
+HDPE,High-density polyethylene resin,RESIN,1100.0,1.05
+MB-WHT,White masterbatch,MASTERBATCH,60.0,3.4
+MB-BLU,Blue masterbatch,MASTERBATCH,40.0,3.9
+MB-BLK,Black masterbatch,MASTERBATCH,30.0,3.1

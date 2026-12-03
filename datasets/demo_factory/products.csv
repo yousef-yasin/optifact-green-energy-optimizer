@@ -1,0 +1,9 @@
+id,name,mold_family,color,unit_mass_g,resin_id,masterbatch_id,masterbatch_ratio
+CAP-28-WHT,"28 mm closure, white",CAP28,WHT,2.6,PP-H,MB-WHT,0.02
+CAP-28-BLU,"28 mm closure, blue",CAP28,BLU,2.6,PP-H,MB-BLU,0.02
+CAP-38-BLK,"38 mm closure, black",CAP38,BLK,4.1,PP-H,MB-BLK,0.02
+CTN-500-NAT,"500 ml food container, natural",CTN500,NAT,21.0,PP-H,,0.0
+CTN-1000-WHT,"1 L food container, white",CTN1000,WHT,34.0,PP-H,MB-WHT,0.02
+PAIL-5L-BLU,"5 L industrial pail, blue",PAIL5,BLU,190.0,HDPE,MB-BLU,0.025
+BTL-1L-NAT,"1 L bottle, natural",BTL1L,NAT,42.0,HDPE,,0.0
+BTL-1L-WHT,"1 L bottle, white",BTL1L,WHT,42.0,HDPE,MB-WHT,0.02

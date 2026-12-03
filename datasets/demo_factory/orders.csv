@@ -1,0 +1,15 @@
+id,product_id,customer,quantity_units,release_hour,due_hour,priority
+SO-101,CAP-28-WHT,Customer A (fictional),110000,0.0,30.0,HIGH
+SO-102,CAP-28-BLU,Customer B (fictional),90000,0.0,46.0,NORMAL
+SO-103,CAP-38-BLK,Customer A (fictional),60000,0.0,40.0,NORMAL
+SO-104,CTN-500-NAT,Customer C (fictional),14000,0.0,34.0,HIGH
+SO-105,CTN-1000-WHT,Customer C (fictional),9000,0.0,54.0,NORMAL
+SO-106,PAIL-5L-BLU,Customer D (fictional),2400,0.0,62.0,NORMAL
+SO-107,BTL-1L-NAT,Customer E (fictional),18000,0.0,40.0,NORMAL
+SO-108,BTL-1L-WHT,Customer E (fictional),16000,0.0,66.0,NORMAL
+SO-109,CAP-28-WHT,Customer B (fictional),80000,0.0,66.0,NORMAL
+SO-110,CTN-500-NAT,Customer F (fictional),10000,12.0,58.0,NORMAL
+SO-111,CAP-38-BLK,Customer F (fictional),40000,12.0,70.0,NORMAL
+SO-112,CAP-28-BLU,Customer D (fictional),60000,24.0,70.0,NORMAL
+SO-113,CTN-1000-WHT,Customer A (fictional),6000,24.0,70.0,NORMAL
+SO-114,PAIL-5L-BLU,Customer G (fictional),1600,24.0,70.0,NORMAL

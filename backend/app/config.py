@@ -1,0 +1,27 @@
+"""Runtime configuration (environment variables / .env)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=str(ROOT / ".env"), env_prefix="OPTIFACT_", extra="ignore")
+
+    database_url: str = f"sqlite:///{(ROOT / 'backend' / 'optifact.db').as_posix()}"
+    demo_dataset_dir: str = str(ROOT / "datasets" / "demo_factory")
+    artifacts_dir: str = str(ROOT / "artifacts")
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # LLM: "auto" tries Ollama and falls back to deterministic text; "off" never calls an LLM.
+    llm_mode: str = "auto"
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3:4b"
+    llm_timeout_s: float = 60.0
+    default_time_limit_s: float = 30.0
+    solver_workers: int = 8
+
+
+settings = Settings()

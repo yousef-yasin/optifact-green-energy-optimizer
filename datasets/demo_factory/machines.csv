@@ -1,0 +1,7 @@
+id,name,stage,technology,commissioning_year,nominal_kw,standby_kw,changeover_kw,initial_product_id
+IM-01,Hydraulic Injection Molder 350t (legacy),FORMING,Hydraulic,2009,80.0,9.0,32.0,CAP-28-WHT
+IM-02,Servo-Electric Injection Molder 350t,FORMING,All-electric servo,2021,52.0,3.0,18.0,CTN-500-NAT
+IM-03,Hybrid Injection Molder 250t,FORMING,Hybrid servo-hydraulic,2016,60.0,5.0,24.0,CAP-38-BLK
+BM-01,Extrusion Blow Molder,FORMING,Extrusion blow molding,2014,95.0,12.0,40.0,BTL-1L-NAT
+PK-01,Automated Print & Pack Line,FINISHING,Automated,2019,24.0,2.0,0.0,
+PK-02,Semi-Automatic Pack Line,FINISHING,Semi-automatic,2012,14.0,1.0,0.0,

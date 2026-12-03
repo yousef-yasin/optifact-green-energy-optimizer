@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  --color-forest-950: #071f17;
+  --color-forest-900: #0f3d2e;
+  --color-forest-800: #145039;
+  --color-forest-700: #1b6447;
+  --color-forest-600: #237a57;
+  --color-forest-500: #2f9468;
+  --color-forest-300: #7fd1a4;
+  --color-forest-100: #dcefe3;
+  --color-forest-50: #eef6f1;
+  --color-energy-600: #d9731a;
+  --color-energy-500: #f28c28;
+  --color-energy-400: #f6a654;
+  --color-energy-100: #fde9d4;
+  --color-energy-50: #fff6ec;
+  --color-surface: #f5f6f2;
+  --color-line: #e2e7e3;
+  --color-ink: #14201b;
+  --color-muted: #5d6b64;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-surface text-ink font-sans antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: #fde9d4; }
+.hatch { background-image: repeating-linear-gradient(135deg, rgba(242,140,40,.85) 0 3px, rgba(242,140,40,.35) 3px 6px); }
+.down { background-image: repeating-linear-gradient(45deg, #cfd6d2 0 4px, #e6ebe8 4px 8px); }

@@ -1,38 +1,44 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import "@fontsource-variable/inter";
 import "@fontsource/jetbrains-mono/400.css";
 import "./index.css";
-import Layout from "./components/Layout";
-import { MissionProvider } from "./lib/mission";
-import Overview from "./pages/Overview";
-import DigitalModel from "./pages/DigitalModel";
-import Mission from "./pages/Mission";
-import Agents from "./pages/Agents";
-import Results from "./pages/Results";
-import Approval from "./pages/Approval";
-import Execution from "./pages/Execution";
-import Reports from "./pages/Reports";
+import Shell from "./app/components/Shell";
+import { Button, EmptyState, PageSkeleton } from "./app/components/ui";
+import { SettingsProvider, ToastProvider } from "./app/lib/settings";
+
+const Overview = lazy(() => import("./app/pages/Overview"));
+const Optimization = lazy(() => import("./app/pages/Optimization"));
+const Assets = lazy(() => import("./app/pages/Assets"));
+const Analytics = lazy(() => import("./app/pages/Analytics"));
+const Reports = lazy(() => import("./app/pages/Reports"));
+const Approvals = lazy(() => import("./app/pages/Approvals"));
+const Settings = lazy(() => import("./app/pages/Settings"));
+
+const NotFound = () => (
+  <EmptyState title="Page not found" body="This address doesn’t match any OPTIFACT view." action={<Link to="/"><Button variant="primary">Back to overview</Button></Link>} />
+);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <MissionProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<Overview />} />
-            <Route path="model" element={<DigitalModel />} />
-            <Route path="mission" element={<Mission />} />
-            <Route path="agents" element={<Agents />} />
-            <Route path="results" element={<Results />} />
-            <Route path="approval" element={<Approval />} />
-            <Route path="execution" element={<Execution />} />
-            <Route path="reports" element={<Reports />} />
-            <Route path="*" element={<Overview />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </MissionProvider>
+    <SettingsProvider>
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Shell />}>
+              <Route index element={<Suspense fallback={<PageSkeleton />}><Overview /></Suspense>} />
+              {([
+                ["optimization", Optimization], ["assets", Assets], ["analytics", Analytics],
+                ["reports", Reports], ["approvals", Approvals], ["settings", Settings],
+              ] as const).map(([path, C]) => (
+                <Route key={path} path={path} element={<Suspense fallback={<PageSkeleton />}><C /></Suspense>} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
+    </SettingsProvider>
   </React.StrictMode>,
 );

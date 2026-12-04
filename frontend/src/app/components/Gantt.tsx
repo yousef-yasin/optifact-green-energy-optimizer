@@ -1,0 +1,70 @@
+import { useState } from "react";
+import type { Changeover, ScheduledOp } from "../data/types";
+import { DOWNTIMES, MACHINES, productById } from "../data/mock/dataset";
+import { FAMILY_LABEL, FAMILY_ORDER, familyColor } from "../lib/colors";
+import { fmt, hourLabel } from "../lib/format";
+import { bandSpans } from "../lib/bands";
+import { bandAt } from "../data/mock/dataset";
+
+const H = 72;
+const pct = (h: number) => `${(h / H) * 100}%`;
+
+/** Machine timeline for a 72 h schedule: ops coloured by product family, changeovers & downtime hatched. */
+export function Gantt({ ops, changeovers }: { ops: ScheduledOp[]; changeovers: Changeover[] }) {
+  const [hover, setHover] = useState<ScheduledOp | null>(null);
+  const spans = bandSpans(Array.from({ length: H }, (_, h) => ({ hour: h, band: bandAt(h).band }))).filter((s) => s.band === "PEAK");
+  return (
+    <div>
+      <div className="overflow-x-auto">
+        <div className="min-w-[720px]">
+          <div className="relative ml-20 h-6 text-[10px] text-faint">
+            {[0, 12, 24, 36, 48, 60].map((h) => (
+              <span key={h} className="absolute -translate-x-0 font-mono" style={{ left: pct(h) }}>{hourLabel(h)}</span>
+            ))}
+          </div>
+          {MACHINES.map((m) => (
+            <div key={m.id} className="flex items-center border-t border-line/70 py-1.5">
+              <div className="w-20 shrink-0 pr-2">
+                <div className="font-mono text-xs text-ink">{m.id}</div>
+                <div className="text-[10px] text-faint">{m.stage === "FORMING" ? "Forming" : "Finishing"}</div>
+              </div>
+              <div className="relative h-8 flex-1 rounded-md bg-base">
+                {spans.map((s) => <div key={s.x1} className="absolute inset-y-0 bg-amber/[.07]" style={{ left: pct(s.x1), width: pct(s.x2 - s.x1) }} />)}
+                {DOWNTIMES.filter((d) => d.machineId === m.id).map((d) => (
+                  <div key={d.start} title={`${d.description} (${hourLabel(d.start)}–${hourLabel(d.end, false)})`}
+                    className="hatch absolute inset-y-0 rounded-sm border border-white/10" style={{ left: pct(d.start), width: pct(d.end - d.start) }} />
+                ))}
+                {changeovers.filter((c) => c.machineId === m.id).map((c) => (
+                  <div key={`${c.start}`} title={`Changeover ${c.from} → ${c.to} · ${fmt(c.purgeKg)} kg purge`}
+                    className="absolute inset-y-1.5 rounded-sm bg-amber/70" style={{ left: pct(c.start), width: pct(Math.max(0.25, c.end - c.start)) }} />
+                ))}
+                {ops.filter((o) => o.machineId === m.id).map((o) => {
+                  const fam = productById(o.productId)?.family ?? "";
+                  return (
+                    <button key={o.opId} onMouseEnter={() => setHover(o)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(o)} onBlur={() => setHover(null)}
+                      aria-label={`${o.opId} ${o.productId} on ${o.machineId}, ${hourLabel(o.start)} to ${hourLabel(o.end)}`}
+                      className="absolute inset-y-1 rounded-[4px] border-x border-panel transition-[filter,transform] hover:z-10 hover:brightness-125 focus:z-10"
+                      style={{ left: pct(o.start), width: pct(o.end - o.start), background: familyColor(fam) }} />
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex min-h-[34px] flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[11px] text-muted">
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {FAMILY_ORDER.map((f) => <span key={f} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: familyColor(f) }} />{FAMILY_LABEL[f]}</span>)}
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber/70" />Changeover</span>
+          <span className="flex items-center gap-1.5"><span className="hatch h-2.5 w-2.5 rounded-sm border border-white/20" />Downtime</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber/20" />Peak tariff</span>
+        </div>
+        {hover && (
+          <div className="num font-mono text-soft">
+            {hover.opId} · {hover.productId} · {fmt(hover.qty)} u · {hourLabel(hover.start)}→{hourLabel(hover.end, false)} · {fmt(hover.kwh)} kWh
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

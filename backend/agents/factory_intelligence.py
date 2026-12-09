@@ -25,17 +25,26 @@ def factory_model(ds: FactoryDataset) -> dict[str, Any]:
 def capacity_load(ds: FactoryDataset, demand_multiplier: float = 1.0) -> dict[str, Any]:
     """Required vs available machine-hours per machine group (fastest eligible route)."""
     horizon = ds.info.horizon_hours
-    down = defaultdict(float)
+    intervals = defaultdict(list)
     for d in ds.downtimes:
-        down[d.machine_id] += max(0.0, min(d.end_hour, horizon) - max(0.0, d.start_hour))
+        start, end = max(0.0, d.start_hour), min(d.end_hour, horizon)
+        if start < end:
+            intervals[d.machine_id].append((start, end))
+    down = defaultdict(float)
+    for machine, windows in intervals.items():
+        end = 0.0
+        for start, stop in sorted(windows):
+            down[machine] += max(0.0, stop - max(start, end))
+            end = max(end, stop)
     avail = {m.id: horizon - down[m.id] for m in ds.machines}
     groups: dict[tuple[str, ...], float] = defaultdict(float)
     single_source = []
+    machine_by_id = {m.id: m for m in ds.machines}
     for o in ds.orders:
         qty = o.quantity_units * demand_multiplier
         for stage in ("FORMING", "FINISHING"):
             routes = [r for r in ds.routings if r.product_id == o.product_id
-                      and ds.machine(r.machine_id).stage == stage]
+                      and r.machine_id in machine_by_id and machine_by_id[r.machine_id].stage == stage]
             if not routes:
                 continue
             best_h = min(qty / (r.rate_units_per_hour * (1 - r.scrap_rate)) for r in routes)
@@ -67,8 +76,9 @@ class FactoryIntelligenceAgent(Agent):
         state.facts["capacity"] = load
         b = load["bottleneck"]
         over = [r for r in load["group_load"] if r["load_pct"] and r["load_pct"] > 100]
-        summary = (f"{model['machines']} machines, {model['orders']} orders, {model['products']} products. "
-                   f"Most loaded group {'/'.join(b['machines'])} at {b['load_pct']}% of available hours.")
+        summary = f"{model['machines']} machines, {model['orders']} orders, {model['products']} products. "
+        summary += (f"Most loaded group {'/'.join(b['machines'])} at {b['load_pct']}% of available hours."
+                    if b else "No usable routing groups found; data quality checks will assess the dataset.")
         status = AgentStatus.COMPLETED
         if over:
             status = AgentStatus.WARNING

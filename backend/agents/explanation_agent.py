@@ -82,7 +82,7 @@ def narrative(solver: dict[str, Any], cmp: dict[str, Any], base: dict[str, Any],
                      f"through machine selection and changeover energy by {kd['changeover_kwh_delta']:.1f} kWh.")
     else:
         lines.append(f"Electricity consumption does NOT fall: {k['baseline']:.1f} kWh vs {k['optimized']:.1f} kWh "
-                     f"({k['delta']:+.1f} kWh). Any cost saving below comes from timing, not from using less energy.")
+                     f"({k['delta']:+.1f} kWh).")
     lines.append(f"Electricity cost moves from {c['baseline']:.2f} JOD to {c['optimized']:.2f} JOD "
                  f"({c['delta']:+.2f} JOD): {dec['from_energy_volume_jod']:+.2f} JOD from energy volume and "
                  f"{dec['from_tariff_timing_jod']:+.2f} JOD from tariff timing.")
@@ -104,7 +104,8 @@ def infeasible_narrative(solver: dict[str, Any], diag: dict[str, Any]) -> str:
     core = diag.get("core") or []
     struct = diag.get("structural_issues") or []
     txt = (f"CP-SAT returned {solver['status']} after {solver['wall_time_s']} s. No production plan is offered for "
-           f"approval because none satisfies every hard constraint. ")
+           + ("approval because the constraints are infeasible. " if solver['status'] == 'INFEASIBLE'
+              else "approval because no feasible plan was found; infeasibility has not been established. "))
     if struct:
         txt += "Structural conflicts: " + "; ".join(struct) + ". "
     if core:

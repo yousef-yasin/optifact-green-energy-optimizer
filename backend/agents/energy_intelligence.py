@@ -15,7 +15,7 @@ def tariff_profile(ds: FactoryDataset) -> dict[str, Any]:
     for p in ds.tariff:
         hours[p.band] += p.end_hour - p.start_hour
         price[p.band] = p.price_jod_per_kwh
-    lo, hi = min(price.values()), max(price.values())
+    lo, hi = min(p.price_jod_per_kwh for p in ds.tariff), max(p.price_jod_per_kwh for p in ds.tariff)
     return {"band_hours_per_day": dict(hours), "price_jod_per_kwh": price,
             "peak_to_offpeak_ratio": round(hi / lo, 3), "notice": ds.info.tariff_notice,
             "periods": [p.model_dump() for p in ds.tariff]}
@@ -56,17 +56,30 @@ def energy_bounds(ds: FactoryDataset, demand_multiplier: float) -> dict[str, Any
 
 def offpeak_capacity(ds: FactoryDataset) -> dict[str, Any]:
     H = ds.info.horizon_hours
-    start = ds.info.horizon_start.hour
+    start = (ds.info.horizon_start.hour + ds.info.horizon_start.minute / 60
+             + ds.info.horizon_start.second / 3600)
     out = {}
     for m in ds.machines:
-        free_off = 0
-        for h in range(H):
-            clock = (start + h) % 24
+        boundaries = {0.0, float(H)}
+        for day in range(-1, int((start + H) // 24) + 1):
+            for period in ds.tariff:
+                for clock in (period.start_hour, period.end_hour):
+                    t = day * 24 + clock - start
+                    if 0 < t < H:
+                        boundaries.add(t)
+        for d in ds.downtimes:
+            if d.machine_id == m.id:
+                boundaries.update(t for t in (d.start_hour, d.end_hour) if 0 < t < H)
+        points = sorted(boundaries)
+        free_off = 0.0
+        for a, b in zip(points, points[1:]):
+            mid = (a + b) / 2
+            clock = (start + mid) % 24
             band = next(p.band for p in ds.tariff if p.start_hour <= clock < p.end_hour)
-            down = any(d.machine_id == m.id and d.start_hour <= h < d.end_hour for d in ds.downtimes)
+            down = any(d.machine_id == m.id and d.start_hour <= mid < d.end_hour for d in ds.downtimes)
             if band == "OFF_PEAK" and not down:
-                free_off += 1
-        out[m.id] = free_off
+                free_off += b - a
+        out[m.id] = round(free_off, 6)
     return {"available_off_peak_hours": out}
 
 
@@ -89,7 +102,7 @@ class EnergyIntelligenceAgent(Agent):
         state.facts["energy"] = {"tariff": tariff, "ranking": rank, "bounds": bounds, "emission": emis,
                                  "off_peak": offp}
         best_spread = max((r["spread_pct"] for r in rank["products"]), default=0)
-        summary = (f"Peak tariff is {tariff['peak_to_offpeak_ratio']}x off-peak. Machine choice changes specific "
+        summary = (f"Highest tariff is {tariff['peak_to_offpeak_ratio']}x the lowest. Machine choice changes specific "
                    f"energy by up to {best_spread}% per product. Process-energy lower bound "
                    f"{bounds['process_kwh_lower_bound']} kWh. CO2e "
                    f"{'enabled' if emis['co2e_enabled'] else 'disabled (no documented factor)'}.")

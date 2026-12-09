@@ -52,7 +52,6 @@ def grounded(text: str, facts: dict[str, Any]) -> tuple[bool, list[float]]:
         if isinstance(v, (int, float)):
             for nd in (0, 1, 2, 3):
                 allowed.add(round(float(v), nd))
-                allowed.add(round(abs(float(v)), nd))
         elif isinstance(v, dict):
             for x in v.values():
                 collect(x)
@@ -66,8 +65,6 @@ def grounded(text: str, facts: dict[str, Any]) -> tuple[bool, list[float]]:
     collect(facts)
     bad = []
     for n in _numbers(text):
-        if n in (0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0):
-            continue  # small counting words / list numbering
         if not any(abs(n - a) <= max(0.006, 0.0005 * abs(a)) for a in allowed):
             bad.append(n)
     return (not bad), bad
@@ -85,17 +82,24 @@ def phrase_with_llm(facts: dict[str, Any], deterministic_text: str) -> dict[str,
         "or claims. Keep that the data is synthetic. Never treat lower cost as lower kWh.\n\n"
         f"BRIEFING:\n{deterministic_text}\n"
     )
-    try:
-        r = httpx.post(f"{settings.ollama_url}/api/generate",
-                       json={"model": settings.ollama_model, "prompt": prompt, "stream": False, "think": False,
-                             "options": {"temperature": 0.2, "num_predict": 400}},
-                       timeout=settings.llm_timeout_s)
-        r.raise_for_status()
-        text = r.json().get("response", "").strip()
-        text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
-    except Exception as exc:  # noqa: BLE001
-        return {"text": deterministic_text, "source": "deterministic", "model": None,
-                "detail": f"LLM call failed ({type(exc).__name__}); deterministic fallback"}
+    for attempt in range(2):
+        try:
+            r = httpx.post(f"{settings.ollama_url}/api/generate",
+                           json={"model": settings.ollama_model, "prompt": prompt, "stream": False, "think": False,
+                                 "options": {"temperature": 0.2, "num_predict": 400}},
+                           timeout=settings.llm_timeout_s)
+            r.raise_for_status()
+            text = r.json().get("response", "").strip()
+            text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            break
+        except (httpx.TimeoutException, httpx.NetworkError) as exc:
+            if attempt == 0:
+                continue
+            return {"text": deterministic_text, "source": "deterministic", "model": None,
+                    "detail": f"LLM call failed after retry ({type(exc).__name__}); deterministic fallback"}
+        except Exception as exc:  # noqa: BLE001
+            return {"text": deterministic_text, "source": "deterministic", "model": None,
+                    "detail": f"LLM call failed ({type(exc).__name__}); deterministic fallback"}
     ok, bad = grounded(text, facts)
     if not ok or not text:
         return {"text": deterministic_text, "source": "deterministic", "model": settings.ollama_model,

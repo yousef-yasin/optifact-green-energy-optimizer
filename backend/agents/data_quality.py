@@ -39,9 +39,19 @@ def referential_integrity(ds: FactoryDataset) -> list[dict[str, str]]:
     for m in ds.machines:
         if m.initial_product_id and m.initial_product_id not in pids:
             out.append(_issue("WARNING", "REF_PRODUCT", f"{m.id} initial product {m.initial_product_id} unknown"))
-    ids = [o.id for o in ds.orders]
-    if len(ids) != len(set(ids)):
-        out.append(_issue("CRITICAL", "DUPLICATE_ORDER", "duplicate order ids"))
+    for label, records in (("MACHINE", ds.machines), ("PRODUCT", ds.products),
+                           ("MATERIAL", ds.materials), ("ORDER", ds.orders)):
+        ids = [record.id for record in records]
+        if len(ids) != len(set(ids)):
+            out.append(_issue("CRITICAL", f"DUPLICATE_{label}", f"duplicate {label.lower()} ids"))
+        if not records:
+            out.append(_issue("CRITICAL", f"NO_{label}", f"no {label.lower()} records"))
+    routes = [(r.product_id, r.machine_id) for r in ds.routings]
+    if len(routes) != len(set(routes)):
+        out.append(_issue("CRITICAL", "DUPLICATE_ROUTING", "duplicate product/machine routing"))
+    for change in ds.changeovers:
+        if change.from_product_id not in pids or change.to_product_id not in pids:
+            out.append(_issue("CRITICAL", "REF_PRODUCT", "changeover references unknown product"))
     return out
 
 
@@ -137,7 +147,8 @@ def material_sufficiency(ds: FactoryDataset, scenario) -> list[dict[str, Any]]: 
             req[p.masterbatch_id] = req.get(p.masterbatch_id, 0) + kg * p.masterbatch_ratio
     rows = []
     for m in ds.materials:
-        total = m.initial_stock_kg + sum(d.quantity_kg for d in ds.deliveries if d.material_id == m.id)
+        total = m.initial_stock_kg + sum(d.quantity_kg for d in ds.deliveries
+                                         if d.material_id == m.id and d.arrival_hour <= ds.info.horizon_hours)
         need = req.get(m.id, 0.0)
         rows.append({"material": m.id, "min_required_kg": round(need, 2), "available_in_horizon_kg": round(total, 2),
                      "coverage_pct": round(total / need * 100, 1) if need else None, "sufficient": total >= need})
@@ -160,6 +171,17 @@ class DataQualityAgent(Agent):
         issues += self.tool("check_physical_plausibility", {}, lambda: plausibility(ds), lambda r: {"issues": r})
         issues += self.tool("check_order_time_windows", sc.model_dump(), lambda: order_windows(ds, sc),
                             lambda r: {"issues": r})
+        # Material calculations dereference products and machines. Stop here when
+        # the input graph is broken so the agent reports the actual data errors.
+        if any(i["severity"] == "CRITICAL" for i in issues):
+            state.facts["data_quality"] = {"issues": issues, "materials": []}
+            crit = [i for i in issues if i["severity"] == "CRITICAL"]
+            warn = [i for i in issues if i["severity"] == "WARNING"]
+            return AgentOutcome(status=AgentStatus.BLOCKED,
+                                summary=f"{len(crit)} critical data issue(s); optimization blocked.",
+                                output={"issues": issues, "materials": [], "critical": len(crit),
+                                        "warnings": len(warn),
+                                        "quality_score": max(0, 100 - 25 * len(crit) - 5 * len(warn))})
         mats = self.tool("check_material_sufficiency", sc.model_dump(), lambda: material_sufficiency(ds, sc),
                          lambda r: {"materials": r})
         for row in mats:

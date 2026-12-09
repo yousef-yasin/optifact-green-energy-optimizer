@@ -40,13 +40,18 @@ def status_claim_check(solver: dict[str, Any]) -> dict[str, Any]:
 def validate_plan(state_problem, plan: dict[str, Any], solver: dict[str, Any] | None,
                   weights) -> dict[str, Any]:  # noqa: ANN001
     v = validate(state_problem, plan["assignment"])
-    e_ind = independent_energy(state_problem, plan["assignment"])
     e_rep = plan["kpis"]["process_kwh"]
+    try:
+        e_ind = independent_energy(state_problem, plan["assignment"])
+        energy_ok = abs(e_ind - e_rep) < 0.01
+        energy_error = f"independent {e_ind:.3f} kWh vs reported {e_rep:.3f} kWh"
+    except (StopIteration, KeyError, TypeError, ValueError) as exc:
+        energy_ok = False
+        energy_error = f"Cannot independently recompute energy for this assignment: {type(exc).__name__}"
     v["checks"].append({"id": "C10", "name": "Process kWh independently recomputed from routing table",
-                        "passed": abs(e_ind - e_rep) < 0.01, "checked": 1,
-                        "violations": [] if abs(e_ind - e_rep) < 0.01 else
-                        [f"independent {e_ind:.3f} kWh vs reported {e_rep:.3f} kWh"],
-                        "violation_count": 0 if abs(e_ind - e_rep) < 0.01 else 1})
+                        "passed": energy_ok, "checked": 1,
+                        "violations": [] if energy_ok else [energy_error],
+                        "violation_count": 0 if energy_ok else 1})
     if solver is not None:
         rec = objective_from_schedule(state_problem, plan["schedule"], weights)
         ok = rec["total"] == solver["objective_value"]

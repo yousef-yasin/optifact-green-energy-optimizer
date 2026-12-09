@@ -35,16 +35,21 @@ def _set(mission_id: str, **fields) -> None:  # noqa: ANN003
 
 def run_mission(mission_id: str) -> str:
     """Run synchronously; returns the final mission status."""
-    with SessionLocal() as s:
-        m = s.get(Mission, mission_id)
-        ds = FactoryDataset.model_validate(s.get(DatasetRow, m.dataset_id).payload)
-        cfg = MissionConfig.model_validate(m.config)
-        m.status = "RUNNING"
-        audit(s, m.created_by, "MISSION_STARTED", "mission", m.id, {"config": m.config})
-        s.commit()
-    state = MissionState(mission_id=mission_id, dataset=ds, config=cfg)
-    final = "FAILED"
     try:
+        with SessionLocal() as s:
+            m = s.get(Mission, mission_id)
+            if m is None:
+                raise ValueError(f"mission {mission_id} not found")
+            m.status = "RUNNING"
+            audit(s, m.created_by, "MISSION_STARTED", "mission", m.id, {"config": m.config})
+            s.commit()
+            dataset = s.get(DatasetRow, m.dataset_id)
+            if dataset is None:
+                raise ValueError(f"dataset {m.dataset_id} not found")
+            ds = FactoryDataset.model_validate(dataset.payload)
+            cfg = MissionConfig.model_validate(m.config)
+        state = MissionState(mission_id=mission_id, dataset=ds, config=cfg)
+        final = "FAILED"
         seq = 0
         skip_to_explain = False
         for cls in PIPELINE:
@@ -75,8 +80,14 @@ def run_mission(mission_id: str) -> str:
             s.commit()
         return final
     except Exception as exc:  # noqa: BLE001
-        _set(mission_id, status="FAILED", current_agent=None,
-             error=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-2000:]}")
+        with SessionLocal() as s:
+            m = s.get(Mission, mission_id)
+            if m is not None:
+                m.status = "FAILED"
+                m.current_agent = None
+                m.error = f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-2000:]}"
+                audit(s, "system", "MISSION_FINISHED", "mission", mission_id, {"status": "FAILED"})
+                s.commit()
         return "FAILED"
 
 

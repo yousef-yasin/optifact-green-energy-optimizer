@@ -79,7 +79,7 @@ def narrative(solver: dict[str, Any], cmp: dict[str, Any], base: dict[str, Any],
     if k["delta"] < 0:
         lines.append(f"Electricity consumption falls from {k['baseline']:.1f} kWh to {k['optimized']:.1f} kWh "
                      f"({_pct(k['delta_pct'])} lower): process energy changes by {kd['process_kwh_delta']:.1f} kWh "
-                     f"through machine selection and changeover energy by {kd['changeover_kwh_delta']:.1f} kWh.")
+                     f"and changeover energy by {kd['changeover_kwh_delta']:.1f} kWh.")
     else:
         lines.append(f"Electricity consumption does NOT fall: {k['baseline']:.1f} kWh vs {k['optimized']:.1f} kWh "
                      f"({k['delta']:+.1f} kWh).")
@@ -132,7 +132,13 @@ class ExplanationAgent(Agent):
         if not state.baseline_eval:
             cmp = None
             text = (f"CP-SAT status {state.solver['status']}. The EDD baseline could not schedule every operation "
-                    f"({', '.join(state.baseline['unscheduled'])}); no baseline comparison is possible.")
+                    f"({', '.join(state.baseline['unscheduled'])}); no baseline comparison is possible. "
+                    "The solver does not provide a causal reason for each machine or timing choice.")
+        elif not state.baseline_eval.get("validation", {}).get("passed", False):
+            cmp = None
+            text = (f"CP-SAT status {state.solver['status']}. The baseline did not pass independent validation; "
+                    "no baseline comparison is offered. The specific reasons for machine and timing choices "
+                    "are not established by the solver result.")
         else:
             base, opt = state.baseline_eval["kpis"], state.optimized["kpis"]
             cmp = self.tool("compare_baseline_vs_optimized", {}, lambda: compare(base, opt))
@@ -144,6 +150,10 @@ class ExplanationAgent(Agent):
             text = self.tool("compose_grounded_narrative", {"source": "deterministic"},
                              lambda: narrative(state.solver, cmp, base, opt, state.optimized["validation"], synthetic),
                              lambda t: {"text": t})
+            text += (f" Compared with the baseline, {len(moves)} operations changed machine or start time; "
+                     f"{sum(x['machine_changed'] for x in moves)} changed machine. These are observed changes, "
+                     "not proof of why each choice was made. The solver does not provide a causal reason for "
+                     "each machine or timing choice.")
         facts = {"comparison": cmp, "solver": {k: v for k, v in state.solver.items() if k != "assignment"},
                  "kpis": state.optimized["kpis"] if state.optimized else None, "text_numbers": text}
         llm = self.tool("llm_phrase_with_numeric_grounding", {"enabled_by_config": True},

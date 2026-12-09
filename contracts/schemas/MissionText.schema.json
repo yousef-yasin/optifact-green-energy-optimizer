@@ -1,0 +1,19 @@
+{
+  "$id": "MissionText.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "request": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Request",
+      "type": "string"
+    }
+  },
+  "required": [
+    "request"
+  ],
+  "title": "MissionText",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

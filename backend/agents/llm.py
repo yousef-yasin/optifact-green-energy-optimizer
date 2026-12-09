@@ -104,5 +104,10 @@ def phrase_with_llm(facts: dict[str, Any], deterministic_text: str) -> dict[str,
     if not ok or not text:
         return {"text": deterministic_text, "source": "deterministic", "model": settings.ollama_model,
                 "detail": "LLM output rejected by numeric grounding check", "rejected_numbers": bad[:20]}
+    # Numeric equality cannot establish that a qualitative claim is true. Until
+    # claim-level verification exists, only an unchanged briefing is safe to show.
+    if " ".join(text.split()) != " ".join(deterministic_text.split()):
+        return {"text": deterministic_text, "source": "deterministic", "model": settings.ollama_model,
+                "detail": "LLM rewrite not shown: semantic claims cannot yet be independently verified"}
     return {"text": text, "source": "llm", "model": settings.ollama_model,
             "detail": "LLM phrasing passed numeric grounding check"}

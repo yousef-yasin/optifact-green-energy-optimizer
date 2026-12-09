@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from agents import approval_controller
 from agents.llm import llm_status
+from agents.mission_contract import MissionCompatibility, ReviewedMission, validate_mission
+from agents.mission_interpreter import MissionDraft, MissionText, interpret_mission
 from agents.orchestrator import AGENT_NAMES, AGENT_ROLES, run_mission, start_mission_async
 from core.dataset_io import load_dataset
 from core.domain import FactoryDataset, MissionConfig
@@ -26,7 +28,7 @@ from . import reports
 from . import schemas as sc
 from .config import ROOT, settings
 from .db import (AgentRun, AuditLog, DatasetRow, Decision, Execution, Mission, Plan, ToolCall, audit,
-                 get_session, init_db, new_id, SessionLocal)
+                 get_session, init_db, new_id, SessionLocal, utcnow)
 from .schemas import DecisionIn, ExecuteIn, MissionCreate, Modification  # noqa: F401  (request models)
 
 DEMO_ID = "demo-plastics-plant"
@@ -49,14 +51,25 @@ def load_demo(reset: bool = False) -> None:
         s.commit()
 
 
+def recover_interrupted(s: Session) -> None:
+    """Close interrupted work without replaying potentially side-effecting tools."""
+    for m in s.scalars(select(Mission).where(Mission.status.in_(["RUNNING", "CREATED"]))):
+        m.status, m.error, m.current_agent = "FAILED", "interrupted by server restart", None
+        for run in s.scalars(select(AgentRun).where(AgentRun.mission_id == m.id, AgentRun.status == "RUNNING")):
+            run.status, run.error, run.summary = "FAILED", "interrupted by server restart", "interrupted by server restart"
+            run.finished_at = utcnow()
+            if run.started_at:
+                run.duration_ms = max(0, int((run.finished_at - run.started_at).total_seconds() * 1000))
+        audit(s, "system", "MISSION_FINISHED", "mission", m.id, {"status": "FAILED", "reason": "restart"})
+    s.commit()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):  # noqa: ANN201
     init_db()
     load_demo()
-    with SessionLocal() as s:  # missions interrupted by a restart must not look alive
-        for m in s.scalars(select(Mission).where(Mission.status.in_(["RUNNING", "CREATED"]))):
-            m.status, m.error, m.current_agent = "FAILED", "interrupted by server restart", None
-        s.commit()
+    with SessionLocal() as s:
+        recover_interrupted(s)
     yield
 
 
@@ -202,6 +215,28 @@ def overview(s: Session = Depends(get_session)) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ missions
+@app.post("/api/missions/interpret", response_model=MissionDraft, responses=E422)
+def interpret_mission_text(body: MissionText) -> MissionDraft:
+    """Return an untrusted draft for human clarification; never run a mission."""
+    return interpret_mission(body.request)
+
+
+@app.post("/api/missions/review", response_model=MissionCompatibility, responses={**E404, **E422})
+def review_mission(body: ReviewedMission, s: Session = Depends(get_session)) -> MissionCompatibility:
+    """Check a planner's explicit mission against the supported solver contract."""
+    return validate_mission(body, _dataset(s, body.dataset_id))
+
+
+@app.post("/api/missions/reviewed", status_code=201, response_model=sc.Mission,
+          responses={**E404, **E409, **E422_RULE})
+def create_reviewed_mission(body: ReviewedMission, s: Session = Depends(get_session)) -> dict[str, Any]:
+    reviewed = validate_mission(body, _dataset(s, body.dataset_id))
+    if not reviewed.compatible:
+        raise HTTPException(422, "; ".join(reviewed.issues))
+    return create_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=body.dataset_id,
+                                        created_by=body.created_by, run_async=body.run_async), s)
+
+
 @app.post("/api/missions", status_code=201, response_model=sc.Mission,
           responses={**E404, **E409, **E422})
 def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> dict[str, Any]:

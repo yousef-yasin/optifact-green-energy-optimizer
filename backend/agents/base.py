@@ -3,12 +3,31 @@ from __future__ import annotations
 
 import time
 import traceback
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from pydantic import BaseModel
 
 from app.db import AgentRun, SessionLocal, ToolCall, utcnow
+
+
+class ToolRegistry:
+    """Thread-safe inventory of tools actually invoked, grouped by agent."""
+    def __init__(self) -> None:
+        self._names: dict[str, set[str]] = {}
+        self._lock = threading.Lock()
+
+    def register(self, agent: str, tool: str) -> None:
+        with self._lock:
+            self._names.setdefault(agent, set()).add(tool)
+
+    def snapshot(self) -> dict[str, list[str]]:
+        with self._lock:
+            return {agent: sorted(names) for agent, names in self._names.items()}
+
+
+TOOL_REGISTRY = ToolRegistry()
 
 
 class AgentStatus:
@@ -71,6 +90,7 @@ class Agent:
     def tool(self, tool_name: str, args: dict[str, Any], fn: Callable[[], Any],
              summarise: Callable[[Any], Any] | None = None) -> Any:
         """Execute a deterministic tool and persist the call (arguments, result, timing)."""
+        TOOL_REGISTRY.register(self.name, tool_name)
         self._tool_seq += 1
         t0 = time.perf_counter()
         status, err, result = "OK", None, None

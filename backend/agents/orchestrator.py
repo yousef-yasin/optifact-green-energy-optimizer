@@ -8,8 +8,8 @@ from app.db import DatasetRow, Mission, SessionLocal, audit
 from core.domain import FactoryDataset, MissionConfig
 
 from .approval_controller import ApprovalControllerAgent
-from .base import AgentStatus, MissionState
-from .data_quality import DataQualityAgent
+from .base import Agent, AgentOutcome, AgentStatus, MissionState
+from .data_quality import DataQualityAgent, inspect_payload
 from .energy_intelligence import EnergyIntelligenceAgent
 from .explanation_agent import ExplanationAgent
 from .factory_intelligence import FactoryIntelligenceAgent
@@ -23,6 +23,15 @@ PIPELINE = [
 ]
 AGENT_NAMES = [a.name for a in PIPELINE]
 AGENT_ROLES = {a.name: a.role for a in PIPELINE}
+AGENT_REGISTRY = {a.name: a for a in PIPELINE}
+
+
+def _finish(mission_id: str, status: str, error: str | None = None) -> None:
+    with SessionLocal() as s:
+        mission = s.get(Mission, mission_id)
+        mission.status, mission.error, mission.current_agent = status, error, None
+        audit(s, "system", "MISSION_FINISHED", "mission", mission_id, {"status": status})
+        s.commit()
 
 
 def _set(mission_id: str, **fields) -> None:  # noqa: ANN003
@@ -46,7 +55,23 @@ def run_mission(mission_id: str) -> str:
             dataset = s.get(DatasetRow, m.dataset_id)
             if dataset is None:
                 raise ValueError(f"dataset {m.dataset_id} not found")
-            ds = FactoryDataset.model_validate(dataset.payload)
+            raw_payload = dataset.payload
+            report = inspect_payload(raw_payload)
+            if report["invalid_records"]:
+                class _SchemaPreflight(Agent):
+                    name = DataQualityAgent.name
+
+                    def run(self, state: MissionState) -> AgentOutcome:
+                        records = self.tool("inspect_record_schemas", {}, lambda: inspect_payload(state.dataset))
+                        return AgentOutcome(status=AgentStatus.BLOCKED,
+                                            summary="Invalid factory records; optimization blocked.",
+                                            output={"records": records, "quality_score": None,
+                                                    "score_note": "Not scored: dataset failed schema validation."})
+
+                _SchemaPreflight(mission_id, 1).execute(MissionState(mission_id, raw_payload, None))
+                _finish(mission_id, "BLOCKED", "Invalid factory records; see data quality trace.")
+                return "BLOCKED"
+            ds = FactoryDataset.model_validate(raw_payload)
             cfg = MissionConfig.model_validate(m.config)
         state = MissionState(mission_id=mission_id, dataset=ds, config=cfg)
         final = "FAILED"
@@ -59,11 +84,11 @@ def run_mission(mission_id: str) -> str:
             _set(mission_id, current_agent=cls.name)
             outcome = cls(mission_id, seq).execute(state)
             if outcome.status == AgentStatus.FAILED:
-                _set(mission_id, status="FAILED", error=f"{cls.name}: {outcome.summary}", current_agent=None)
+                _finish(mission_id, "FAILED", f"{cls.name}: {outcome.summary}")
                 return "FAILED"
             if outcome.status == AgentStatus.BLOCKED:
                 if cls is DataQualityAgent:
-                    _set(mission_id, status="BLOCKED", error=outcome.summary, current_agent=None)
+                    _finish(mission_id, "BLOCKED", outcome.summary)
                     return "BLOCKED"
                 if cls is OptimizationAgent:
                     final = "INFEASIBLE" if state.solver["status"] == "INFEASIBLE" else "NO_SOLUTION"
@@ -71,13 +96,12 @@ def run_mission(mission_id: str) -> str:
                 elif cls is ValidationAgent:
                     final = "BLOCKED"
                     skip_to_explain = True
+                elif cls is ApprovalControllerAgent and not skip_to_explain:
+                    _finish(mission_id, "BLOCKED", outcome.summary)
+                    return "BLOCKED"
         if not skip_to_explain:
             final = "AWAITING_APPROVAL"
-        _set(mission_id, status=final, current_agent=None,
-             error=None if final == "AWAITING_APPROVAL" else _set_error(state, final))
-        with SessionLocal() as s:
-            audit(s, "system", "MISSION_FINISHED", "mission", mission_id, {"status": final})
-            s.commit()
+        _finish(mission_id, final, None if final == "AWAITING_APPROVAL" else _set_error(state, final))
         return final
     except Exception as exc:  # noqa: BLE001
         with SessionLocal() as s:

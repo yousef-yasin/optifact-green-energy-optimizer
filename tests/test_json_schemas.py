@@ -68,6 +68,15 @@ def live(api_client, world) -> list[tuple[str, str, Any]]:
     ds = get("/api/datasets/demo-plastics-plant")
     add("DatasetDetail", "GET /api/datasets/{id}", ds)
     add("FactoryInfo", "dataset.info", ds["info"])
+    text_request = {"request": "Produce 500 units and reduce energy"}
+    add("MissionText", "interpret request", text_request)
+    add("MissionDraft", "interpret response", api_client.post("/api/missions/interpret", json=text_request).json())
+    reviewed = {"name": "review", "dataset_id": ds["info"]["id"],
+                "order_ids": [o["id"] for o in ds["orders"]],
+                "horizon_hours": ds["info"]["horizon_hours"],
+                "weights": {"energy": 5, "cost": 5, "waste": 5, "peak": 3}}
+    add("ReviewedMission", "review request", reviewed)
+    add("MissionCompatibility", "review response", api_client.post("/api/missions/review", json=reviewed).json())
 
     ov = get("/api/overview")
     add("Overview", "GET /api/overview", ov)
@@ -345,7 +354,8 @@ def test_committed_contracts_describe_timestamps_by_pattern_not_format():
 
 
 # ----------------------------------------------------------------------------- required fields
-REQUEST_MODELS = {"MissionCreate", "DecisionIn", "ExecuteIn", "Modification", "Weights", "Scenario"}
+REQUEST_MODELS = {"MissionCreate", "DecisionIn", "ExecuteIn", "Modification", "Weights", "Scenario",
+                  "ReviewedMission", "ReviewedWeights", "ReviewedScenario", "MissionText"}
 #: The only genuinely optional response key: FastAPI adds ``ctx`` only for some error types.
 OPTIONAL_RESPONSE_KEYS = {("ValidationIssue", "ctx")}
 

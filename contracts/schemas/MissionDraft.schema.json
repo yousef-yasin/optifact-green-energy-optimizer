@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "MissionEvidence": {
+      "description": "A candidate interpretation linked to the exact text that suggested it.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "objective",
+            "mandatory_constraint",
+            "preference",
+            "time_reference"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "requires_confirmation": {
+          "default": true,
+          "title": "Requires Confirmation",
+          "type": "boolean"
+        },
+        "source_text": {
+          "title": "Source Text",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value",
+        "source_text",
+        "requires_confirmation"
+      ],
+      "title": "MissionEvidence",
+      "type": "object"
+    }
+  },
+  "$id": "MissionDraft.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "clarification_questions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Clarification Questions",
+      "type": "array"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/MissionEvidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "objectives": {
+      "items": {
+        "enum": [
+          "energy",
+          "cost",
+          "waste",
+          "peak"
+        ],
+        "type": "string"
+      },
+      "title": "Objectives",
+      "type": "array"
+    },
+    "quantity_units": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Quantity Units"
+    },
+    "request": {
+      "title": "Request",
+      "type": "string"
+    },
+    "unsupported_details": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unsupported Details",
+      "type": "array"
+    }
+  },
+  "required": [
+    "request",
+    "quantity_units",
+    "objectives",
+    "evidence",
+    "clarification_questions",
+    "unsupported_details"
+  ],
+  "title": "MissionDraft",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "serialization"
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPTIFACT — Live agent verification</title>
+<style>
+body{font:17px/1.5 system-ui;margin:0;background:#10251e;color:#e4f6ec}main{max-width:1140px;margin:36px auto;padding:0 32px}h1{font-size:32px;margin-bottom:8px}p{color:#b9dac8}button{background:#a7e2b4;color:#10251e;border:0;border-radius:8px;padding:12px 24px;font:inherit;cursor:pointer}button:disabled{opacity:.5}section{background:#1a342a;padding:20px 24px;margin-top:20px;border-radius:10px}ol{padding-left:24px}li{padding:6px 0}#status{font-size:22px;color:#ffd08a}pre{white-space:pre-wrap;font:14px/1.5 monospace}.columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}.columns section{margin-top:20px}#result{display:none}#explanation{font-size:14px}a{color:#a7e2b4}
+</style>
+<main><h1>OPTIFACT · Live agent verification</h1><p>Person 1 / AI Intelligence · Real API, OR-Tools solver and independent validator<br>Synthetic factory data. Simulated results. Isolated demonstration database.</p>
+<button id="run">Run reviewed mission</button><span id="status" role="status" style="margin-left:24px">Ready</span>
+<div class="columns"><section><h2>Confirmed mission</h2><p id="request">Order SO-101 must start after hour 2. Must avoid peak hours.</p><p>Scope: SO-101 · 72 hours · energy and cost priorities<br>Hard rules: release at hour 2; no processing or changeovers during peak.</p><pre id="review">Awaiting compatibility check</pre></section>
+<section><h2>Live execution history</h2><ol id="agents"><li>Waiting for mission</li></ol></section></div>
+<section id="result"><h2>Verified result</h2><p id="metrics"></p><p id="gate"></p><details><summary>Grounded explanation</summary><p id="explanation"></p></details><p><a id="trace" target="_blank">Open the real execution trace</a></p></section></main>
+<script>
+const el = id => document.getElementById(id);
+async function api(path, body) {
+  const response = await fetch('/api/' + path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {});
+  const data = await response.json();
+  if(!response.ok) throw new Error(JSON.stringify(data));
+  return data;
+}
+el('run').onclick = async () => {
+  el('run').disabled = true;
+  try {
+    el('status').textContent = 'Reviewing constraints';
+    const draft = await api('missions/interpret', {request:el('request').textContent});
+    const body = {name:'Live constrained agent demonstration',dataset_id:'demo-plastics-plant',order_ids:['SO-101'],horizon_hours:72,weights:{cost:5,energy:5,waste:5,peak:3},hard_constraints:draft.constraint_candidates.map(c=>c.constraint),time_limit_s:10,workers:1,run_async:true,created_by:'live-demo'};
+    const review = await api('missions/review', body);
+    if(!review.compatible || body.hard_constraints.length !== 2) throw new Error('Mission review did not pass');
+    el('review').textContent = 'Compatible: true\n' + JSON.stringify(body.hard_constraints,null,2);
+    const mission = await api('missions/reviewed', body);
+    let details, trace;
+    const deadline = Date.now() + 120000;
+    while(Date.now() < deadline) {
+      details = await api('missions/' + mission.id);
+      trace = await api('missions/' + mission.id + '/trace');
+      el('status').textContent = details.status;
+      el('agents').replaceChildren(...trace.runs.map(run => {
+        const li = document.createElement('li'); li.textContent = run.agent + ' — ' + run.status + ' · ' + run.tool_calls.length + ' calls'; return li;
+      }));
+      if(!['RUNNING','CREATED'].includes(details.status)) break;
+      await new Promise(r=>setTimeout(r,750));
+    }
+    if(details.status !== 'AWAITING_APPROVAL') throw new Error(details.error || details.status);
+    const {plan} = await api('plans/' + details.active_plan_id);
+    if(!plan.validation.passed) throw new Error('Validation failed');
+    const blocked = await fetch('/api/plans/' + plan.id + '/execute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:'live-demo'})});
+    if(blocked.status !== 409) throw new Error('Approval gate did not block execution');
+    el('metrics').textContent = plan.solver.status + ' · ' + plan.validation.summary + ' · ' + plan.kpis.total_kwh.toFixed(1) + ' kWh · ' + plan.kpis.electricity_cost_jod.toFixed(2) + ' JOD · Peak: ' + plan.kpis.peak_kwh + ' kWh';
+    el('gate').textContent = 'Execution before approval: HTTP 409 BLOCKED. No approval or execution performed.';
+    el('explanation').textContent = plan.explanation.text;
+    el('trace').href = '/api/missions/' + mission.id + '/trace';
+    el('result').style.display = 'block';
+    window.demoProof = {mission:details,trace,plan,review,pre_approval_execution_http_status:blocked.status};
+    el('status').textContent = 'Verified · awaiting human approval';
+  } catch(error) {el('status').textContent = 'FAILED: ' + error.message;}
+};
+</script></html>

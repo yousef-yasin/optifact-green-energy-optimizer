@@ -7,11 +7,24 @@ from __future__ import annotations
 
 import re
 import json
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.config import settings
+from .mission_constraints import OrderWindow, MachineUnavailable, ExcludeMachines, AvoidPeak
+
+
+class OutputOrderWindow(OrderWindow):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class ConstraintCandidate(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    constraint: Annotated[OutputOrderWindow | MachineUnavailable | ExcludeMachines | AvoidPeak,
+                          Field(discriminator="kind")]
+    source_text: str
+    requires_confirmation: bool = True
 
 
 class MissionEvidence(BaseModel):
@@ -29,6 +42,7 @@ class MissionDraft(BaseModel):
     quantity_units: int | None = Field(default=None, gt=0)
     objectives: list[Literal["energy", "cost", "waste", "peak"]] = Field(default_factory=list)
     evidence: list[MissionEvidence] = Field(default_factory=list)
+    constraint_candidates: list[ConstraintCandidate] = Field(default_factory=list)
     clarification_questions: list[str] = Field(default_factory=list)
     unsupported_details: list[str] = Field(default_factory=list)
     provider: Literal["deterministic", "ollama"] = "deterministic"
@@ -91,12 +105,46 @@ def interpret_mission(request: str, use_llm: bool = False) -> MissionDraft:
         questions.append("Multiple quantities were found. Which quantity belongs to which order or product?")
     if any(e.kind == "time_reference" for e in evidence):
         questions.append("What exact date, time and timezone does the relative time reference mean?")
+    candidates = constraint_candidates(text)
     draft = MissionDraft(request=text, quantity_units=quantity, objectives=objectives, evidence=evidence,
+                         constraint_candidates=candidates,
                          clarification_questions=questions,
                          unsupported_details=["Draft requires planner review and solver compatibility validation."])
     if not use_llm:
         return draft
     return _assist_with_ollama(draft)
+
+
+def constraint_candidates(text: str) -> list[ConstraintCandidate]:
+    """Small explicit grammar; ambiguous prose stays as evidence and a review question.
+
+    Full-clause matching deliberately rejects negation, conditions and compound
+    clauses. IDs preserve case; no date, machine or order is invented.
+    """
+    out = []
+    number = r"(\d{1,9}(?:\.\d{1,9})?)"
+    identifier = r"([\w-]+)"
+    for source in re.split(r"[;؛\n]|(?<=[.!?؟])\s+", text):
+        clause = source.strip().rstrip(".!?؟")
+        normalized = clause.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+        constraint = None
+        m = re.fullmatch(r"order " + identifier + r" must (finish by|start after) hour " + number, normalized, re.I)
+        if m:
+            field = "latest_finish_hour" if m[2].lower() == "finish by" else "earliest_start_hour"
+            if field == "latest_finish_hour" and float(m[3]) == 0:
+                continue
+            constraint = OrderWindow(kind="order_window", order_id=m[1], **{field: float(m[3])})
+        m = re.fullmatch(r"machine " + identifier + r" must be unavailable from hour " + number + r" to hour " + number, normalized, re.I)
+        if m and float(m[3]) > float(m[2]):
+            constraint = MachineUnavailable(kind="machine_unavailable", machine_id=m[1], start_hour=float(m[2]), end_hour=float(m[3]))
+        m = re.fullmatch(r"must exclude machine " + identifier, normalized, re.I)
+        if m:
+            constraint = ExcludeMachines(kind="exclude_machines", machine_ids=[m[1]])
+        if re.fullmatch(r"must avoid peak(?: hours)?|يجب تجنب (?:وقت |ساعات )?الذروة", normalized, re.I):
+            constraint = AvoidPeak(kind="avoid_peak")
+        if constraint:
+            out.append(ConstraintCandidate(constraint=constraint.model_dump(), source_text=source.strip()))
+    return out
 
 
 def _assist_with_ollama(draft: MissionDraft) -> MissionDraft:

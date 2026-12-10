@@ -194,10 +194,10 @@ def test_real_app_refuses_repository_files(api_client, url):
 
 @real_dist
 def test_real_app_serves_frontend_docs_and_api(api_client):
-    index = (main._dist / "index.html").read_text(encoding="utf-8")
+    index = (main._dist / "index.html").read_bytes()
     for url in ("/", "/missions", "/plans/PLN-0000000000"):
         r = api_client.get(url)
-        assert r.status_code == 200 and r.text == index, url
+        assert r.status_code == 200 and r.content == index, url
     asset = next((main._dist / "assets").iterdir())
     r = api_client.get(f"/assets/{asset.name}")
     assert r.status_code == 200 and r.content == asset.read_bytes()

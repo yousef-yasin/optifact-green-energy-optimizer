@@ -1,13 +1,12 @@
-"""Optional local LLM (Ollama) with strict numeric grounding.
+"""Optional Ollama selection of exact verified sentences; no generated claims.
 
-The LLM is only ever asked to *phrase* an explanation from a fact sheet that was
-computed deterministically. Every number in its answer must appear in the fact
-sheet (after rounding); otherwise the answer is discarded and the deterministic
-text is used. The LLM never produces or alters solver results.
+The full deterministic briefing is always retained. Legacy unchanged responses
+are accepted after numeric grounding; changed prose falls back to the briefing.
 """
 from __future__ import annotations
 
 import re
+import json
 from typing import Any
 
 import httpx
@@ -75,18 +74,25 @@ def phrase_with_llm(facts: dict[str, Any], deterministic_text: str) -> dict[str,
     status = llm_status()
     if not status["available"]:
         return {"text": deterministic_text, "source": "deterministic", "model": None, "detail": status["detail"]}
+    sentences = re.split(r"(?<=[.!?])\s+", deterministic_text.strip())
+    selection_schema = {"type": "object", "properties": {
+        "highlight_sentence_ids": {"type": "array", "minItems": 1, "maxItems": 3,
+            "items": {"type": "integer", "minimum": 0, "maximum": len(sentences) - 1}}},
+        "required": ["highlight_sentence_ids"], "additionalProperties": False}
     prompt = (
         "You are the Decision Explanation Agent of an industrial energy-optimisation tool. "
-        "Rewrite the following verified briefing for a plant manager in at most 140 words. "
-        "Use ONLY numbers that appear in the briefing, copied exactly. Do not add new facts, savings, "
-        "or claims. Keep that the data is synthetic. Never treat lower cost as lower kWh.\n\n"
-        f"BRIEFING:\n{deterministic_text}\n"
+        "Select up to three of the following verified sentences to highlight for a plant manager. "
+        'Return JSON only: {"highlight_sentence_ids": [0, 1]}. Use valid zero-based IDs, no prose. '
+        "Select sentences about validity, energy/cost tradeoffs and constraints. "
+        "The application will copy the sentences exactly and retain the complete briefing.\n"
+        + json.dumps(dict(enumerate(sentences)), ensure_ascii=False)
     )
     for attempt in range(2):
         try:
             r = httpx.post(f"{settings.ollama_url}/api/generate",
                            json={"model": settings.ollama_model, "prompt": prompt, "stream": False, "think": False,
-                                 "options": {"temperature": 0.2, "num_predict": 400}},
+                                 "format": selection_schema,
+                                 "options": {"temperature": 0, "num_predict": 160}},
                            timeout=settings.llm_timeout_s)
             r.raise_for_status()
             text = r.json().get("response", "").strip()
@@ -100,6 +106,19 @@ def phrase_with_llm(facts: dict[str, Any], deterministic_text: str) -> dict[str,
         except Exception as exc:  # noqa: BLE001
             return {"text": deterministic_text, "source": "deterministic", "model": None,
                     "detail": f"LLM call failed ({type(exc).__name__}); deterministic fallback"}
+    try:
+        selection = json.loads(text)
+        ids = selection.get("highlight_sentence_ids") if isinstance(selection, dict) else None
+        if (isinstance(ids, list) and 1 <= len(ids) <= 3
+                and all(type(i) is int and 0 <= i < len(sentences) for i in ids)
+                and len(set(ids)) == len(ids) and set(selection) == {"highlight_sentence_ids"}):
+            highlights = "\n".join("- " + sentences[i] for i in sorted(ids))
+            return {"text": "Highlights (see qualifications in the full briefing):\n" + highlights
+                    + "\n\nFull verified briefing:\n" + deterministic_text,
+                    "source": "llm", "model": settings.ollama_model,
+                    "detail": "Ollama selected exact verified sentences; complete briefing retained. No generated claims shown."}
+    except (ValueError, TypeError):
+        pass
     ok, bad = grounded(text, facts)
     if not ok or not text:
         return {"text": deterministic_text, "source": "deterministic", "model": settings.ollama_model,

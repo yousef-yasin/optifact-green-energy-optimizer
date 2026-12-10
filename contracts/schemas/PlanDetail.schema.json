@@ -1164,7 +1164,7 @@
           "type": "string"
         },
         "text": {
-          "description": "Narrative shown to users (LLM phrasing only if it passed numeric grounding).",
+          "description": "Verified narrative, optionally preceded by LLM-selected exact sentence highlights.",
           "title": "Text",
           "type": "string"
         }

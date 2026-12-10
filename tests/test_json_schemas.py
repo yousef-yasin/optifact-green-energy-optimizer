@@ -355,7 +355,7 @@ def test_committed_contracts_describe_timestamps_by_pattern_not_format():
 
 # ----------------------------------------------------------------------------- required fields
 REQUEST_MODELS = {"MissionCreate", "DecisionIn", "ExecuteIn", "Modification", "Weights", "Scenario",
-                  "ReviewedMission", "ReviewedWeights", "ReviewedScenario", "MissionText"}
+                  "ReviewedMission", "ReviewedWeights", "ReviewedScenario", "MissionText", "OrderWindow"}
 #: The only genuinely optional response key: FastAPI adds ``ctx`` only for some error types.
 OPTIONAL_RESPONSE_KEYS = {("ValidationIssue", "ctx")}
 

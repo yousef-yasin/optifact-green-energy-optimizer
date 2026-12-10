@@ -364,3 +364,26 @@ def test_invalid_baseline_is_not_used_for_comparison(monkeypatch):
     agent.run(state)
     assert state.optimized["explanation"]["comparison"] is None
     assert "baseline did not pass" in state.optimized["explanation"]["text"]
+
+
+@pytest.mark.parametrize("selection,accepted", [
+    ('{"highlight_sentence_ids":[1]}', True),
+    ('{"highlight_sentence_ids":[10]}', False),
+    ('{"highlight_sentence_ids":[true]}', False),
+    ('{"highlight_sentence_ids":[1,1]}', False),
+    ('{"highlight_sentence_ids":[1],"claim":"invented"}', False),
+])
+def test_llm_highlights_use_only_exact_verified_sentences(monkeypatch, selection, accepted):
+    monkeypatch.setattr(llm, "llm_status", lambda: {"available": True})
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"response": selection}
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **kw: Response())
+    briefing = "Synthetic data. Energy is 100 kWh. Cost increased."
+    result = llm.phrase_with_llm({"energy": 100}, briefing)
+    assert (result["source"] == "llm") == accepted
+    assert briefing in result["text"]
+    if accepted:
+        assert "- Energy is 100 kWh." in result["text"]

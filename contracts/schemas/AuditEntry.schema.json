@@ -34,6 +34,7 @@
       "enum": [
         "DATASET_LOADED",
         "MISSION_CREATED",
+        "MISSION_REVIEW_CONFIRMED",
         "MISSION_STARTED",
         "MISSION_FINISHED",
         "PLAN_CREATED",

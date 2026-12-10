@@ -1,0 +1,87 @@
+{
+  "status": {
+    "mode": "auto",
+    "available": true,
+    "model": "qwen3:4b",
+    "installed_models": [
+      "qwen3:4b"
+    ],
+    "detail": "ready"
+  },
+  "draft": {
+    "request": "Order SO-101 must start after hour 2. Must avoid peak hours.",
+    "quantity_units": null,
+    "objectives": [
+      "peak"
+    ],
+    "evidence": [
+      {
+        "kind": "objective",
+        "value": "peak",
+        "source_text": "peak",
+        "requires_confirmation": true
+      },
+      {
+        "kind": "mandatory_constraint",
+        "value": "Order SO-101 must start after hour 2.",
+        "source_text": "Order SO-101 must start after hour 2.",
+        "requires_confirmation": true
+      },
+      {
+        "kind": "mandatory_constraint",
+        "value": "Must avoid peak hours.",
+        "source_text": "Must avoid peak hours.",
+        "requires_confirmation": true
+      },
+      {
+        "kind": "priority",
+        "value": "Order SO-101 must start after hour 2",
+        "source_text": "Order SO-101 must start after hour 2",
+        "requires_confirmation": true
+      },
+      {
+        "kind": "mandatory_constraint",
+        "value": "Must avoid peak hours",
+        "source_text": "Must avoid peak hours",
+        "requires_confirmation": true
+      }
+    ],
+    "constraint_candidates": [
+      {
+        "constraint": {
+          "kind": "order_window",
+          "order_id": "SO-101",
+          "earliest_start_hour": 2.0,
+          "latest_finish_hour": null
+        },
+        "source_text": "Order SO-101 must start after hour 2.",
+        "requires_confirmation": true
+      },
+      {
+        "constraint": {
+          "kind": "avoid_peak"
+        },
+        "source_text": "Must avoid peak hours.",
+        "requires_confirmation": true
+      }
+    ],
+    "clarification_questions": [
+      "What quantity in units should be produced?",
+      "Which factory and product or existing production orders does this request refer to?",
+      "What is the planning period and delivery deadline?",
+      "Which constraints are mandatory, and which are preferences?",
+      "Confirm the priority weights for energy, cost, waste and peak usage."
+    ],
+    "unsupported_details": [
+      "Draft requires planner review and solver compatibility validation."
+    ],
+    "provider": "ollama",
+    "provider_detail": "Ollama supplied 2 source-linked candidates; all require human confirmation."
+  },
+  "explanation": {
+    "text": "Highlights (see qualifications in the full briefing):\n- All figures use synthetic data.\n- Energy is 100 kWh.\n- Electricity cost is 12 JOD.\n\nFull verified briefing:\nAll figures use synthetic data. Energy is 100 kWh. Electricity cost is 12 JOD. Approval is required before execution.",
+    "source": "llm",
+    "model": "qwen3:4b",
+    "detail": "Ollama selected exact verified sentences; complete briefing retained. No generated claims shown."
+  }
+}

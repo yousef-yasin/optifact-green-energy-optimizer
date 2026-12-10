@@ -239,6 +239,10 @@ def create_reviewed_mission(body: ReviewedMission, s: Session = Depends(get_sess
     s.add(DatasetRow(id=snapshot_id, name=f"{dataset.info.name} (mission snapshot)",
                      is_synthetic=dataset.info.is_synthetic, source=f"Mission snapshot of {body.dataset_id}",
                      payload=snapshot.model_dump(mode="json")))
+    audit(s, body.created_by, "MISSION_REVIEW_CONFIRMED", "dataset", snapshot_id,
+          {"source_dataset_id": body.dataset_id, "order_ids": body.order_ids,
+           "horizon_hours": body.horizon_hours,
+           "hard_constraints": [c.model_dump(mode="json") for c in body.hard_constraints]})
     s.flush()
     return create_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=snapshot_id,
                                         created_by=body.created_by, run_async=body.run_async), s)

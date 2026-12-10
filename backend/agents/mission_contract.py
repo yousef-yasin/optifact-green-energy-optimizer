@@ -4,6 +4,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.domain import FactoryDataset, MissionConfig, Scenario, Weights
+from .mission_constraints import HardConstraint, compile_constraints
 
 
 class ReviewedWeights(Weights):
@@ -23,6 +24,8 @@ class ReviewedMission(BaseModel):
     horizon_hours: int = Field(gt=0, description="Hours from dataset horizon start; cannot exceed source horizon.")
     weights: ReviewedWeights
     scenario: ReviewedScenario = Field(default_factory=ReviewedScenario)
+    hard_constraints: list[HardConstraint] = Field(default_factory=list, max_length=100,
+        description="Planner-confirmed restrictions. All hours are relative to the dataset horizon start.")
     time_limit_s: float = Field(default=30, ge=1, le=600)
     workers: int = Field(default=8, ge=1, le=32)
     created_by: str = Field(default="planner", min_length=1, max_length=100)
@@ -67,6 +70,11 @@ def validate_mission(mission: ReviewedMission, dataset: FactoryDataset) -> Missi
         issues.append("Unknown order IDs: " + ", ".join(unknown))
     if mission.horizon_hours > dataset.info.horizon_hours:
         issues.append("The planning horizon cannot exceed the available dataset horizon.")
+    if not issues:
+        try:
+            _scoped_dataset(mission, dataset)
+        except ValueError as exc:
+            issues.append(str(exc))
     config = None if issues else MissionConfig(name=mission.name, weights=mission.weights,
                                                 scenario=mission.scenario, time_limit_s=mission.time_limit_s,
                                                 workers=mission.workers)
@@ -79,9 +87,14 @@ def mission_snapshot(mission: ReviewedMission, dataset: FactoryDataset, snapshot
     result = validate_mission(mission, dataset)
     if not result.compatible:
         raise ValueError("; ".join(result.issues))
-    snapshot = dataset.model_copy(deep=True)
+    snapshot = _scoped_dataset(mission, dataset)
     snapshot.info.id = snapshot_id
+    return snapshot
+
+
+def _scoped_dataset(mission: ReviewedMission, dataset: FactoryDataset) -> FactoryDataset:
+    snapshot = dataset.model_copy(deep=True)
     snapshot.info.horizon_hours = mission.horizon_hours
     selected = set(mission.order_ids)
     snapshot.orders = [order for order in snapshot.orders if order.id in selected]
-    return snapshot
+    return compile_constraints(snapshot, mission.hard_constraints, mission.scenario.deadline_shift_hours)

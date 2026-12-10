@@ -313,7 +313,7 @@ def test_handled_500_keeps_existing_detail(api_client, pending_plan, monkeypatch
 
     plan = api_client.get(f"/api/plans/{pending_plan}").json()["plan"]
     op_id, (machine, slot) = next(iter(plan["assignment"].items()))
-    monkeypatch.setattr(approval_controller, "evaluate", boom)
+    monkeypatch.setattr(approval_controller, "run_isolated", boom)
     r = api_client.post(f"/api/plans/{pending_plan}/decision", json={
         "action": "MODIFY", "reviewer": "contract", "comment": "x",
         "modifications": [{"op_id": op_id, "machine_id": machine, "start_hour": slot * 0.25}]})

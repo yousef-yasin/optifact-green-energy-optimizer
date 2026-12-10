@@ -1,0 +1,2816 @@
+{
+  "pre_approval_execution_http_status": 409,
+  "notice": "Actual browser demonstration using synthetic data; no approval or execution performed",
+  "mission": {
+    "id": "MSN-ff9ad268cf",
+    "dataset_id": "DS-01330c2a61",
+    "name": "Live constrained agent demonstration",
+    "status": "AWAITING_APPROVAL",
+    "current_agent": null,
+    "config": {
+      "name": "Live constrained agent demonstration",
+      "weights": {
+        "cost": 5,
+        "energy": 5,
+        "waste": 5,
+        "peak": 3
+      },
+      "scenario": {
+        "demand_multiplier": 1.0,
+        "deadline_shift_hours": 0.0,
+        "enforce_material_constraints": true
+      },
+      "time_limit_s": 10.0,
+      "workers": 1
+    },
+    "error": null,
+    "created_by": "live-demo",
+    "created_at": "2026-12-10T21:02:58.942395",
+    "updated_at": "2026-12-10T21:03:07.992278",
+    "plans": [
+      {
+        "id": "PLN-76ef716f6b",
+        "kind": "BASELINE",
+        "version": 1,
+        "status": "REFERENCE",
+        "parent_id": null,
+        "validation_passed": true
+      },
+      {
+        "id": "PLN-538c56b312",
+        "kind": "OPTIMIZED",
+        "version": 1,
+        "status": "PENDING_APPROVAL",
+        "parent_id": null,
+        "validation_passed": true
+      }
+    ],
+    "active_plan_id": "PLN-538c56b312",
+    "baseline_plan_id": "PLN-76ef716f6b"
+  },
+  "trace": {
+    "mission": {
+      "id": "MSN-ff9ad268cf",
+      "dataset_id": "DS-01330c2a61",
+      "name": "Live constrained agent demonstration",
+      "status": "AWAITING_APPROVAL",
+      "current_agent": null,
+      "config": {
+        "name": "Live constrained agent demonstration",
+        "weights": {
+          "cost": 5,
+          "energy": 5,
+          "waste": 5,
+          "peak": 3
+        },
+        "scenario": {
+          "demand_multiplier": 1.0,
+          "deadline_shift_hours": 0.0,
+          "enforce_material_constraints": true
+        },
+        "time_limit_s": 10.0,
+        "workers": 1
+      },
+      "error": null,
+      "created_by": "live-demo",
+      "created_at": "2026-12-10T21:02:58.942395",
+      "updated_at": "2026-12-10T21:03:07.992278"
+    },
+    "pipeline": [
+      "Factory Intelligence Agent",
+      "Data Quality Agent",
+      "Energy Intelligence Agent",
+      "Production Planning Agent",
+      "Optimization Agent",
+      "Independent Validation Agent",
+      "Decision Explanation Agent",
+      "Human Approval Controller"
+    ],
+    "runs": [
+      {
+        "id": 1,
+        "seq": 1,
+        "agent": "Factory Intelligence Agent",
+        "role": "Builds the factory digital model, capacity picture and bottlenecks.",
+        "status": "COMPLETED",
+        "summary": "6 machines, 1 orders, 8 products. Most loaded group IM-01/IM-02/IM-03 at 6.8% of available hours.",
+        "error": null,
+        "output": {
+          "model": {
+            "factory": "Synthetic Demo Plant: Polymer Packaging Line",
+            "synthetic": true,
+            "machines": 6,
+            "products": 8,
+            "orders": 1,
+            "materials": 5,
+            "stages": {
+              "FORMING": [
+                "IM-01",
+                "IM-02",
+                "IM-03",
+                "BM-01"
+              ],
+              "FINISHING": [
+                "PK-01",
+                "PK-02"
+              ]
+            },
+            "horizon_hours": 72,
+            "slot_minutes": 15,
+            "total_units_ordered": 110000
+          },
+          "capacity": {
+            "machine_available_hours": {
+              "IM-01": 56.0,
+              "IM-02": 54.0,
+              "IM-03": 60.0,
+              "BM-01": 56.0,
+              "PK-01": 36.0,
+              "PK-02": 36.0
+            },
+            "group_load": [
+              {
+                "machines": [
+                  "IM-01",
+                  "IM-02",
+                  "IM-03"
+                ],
+                "required_hours": 11.64,
+                "available_hours": 170.0,
+                "load_pct": 6.8
+              },
+              {
+                "machines": [
+                  "PK-01",
+                  "PK-02"
+                ],
+                "required_hours": 2.44,
+                "available_hours": 72.0,
+                "load_pct": 3.4
+              }
+            ],
+            "bottleneck": {
+              "machines": [
+                "IM-01",
+                "IM-02",
+                "IM-03"
+              ],
+              "required_hours": 11.64,
+              "available_hours": 170.0,
+              "load_pct": 6.8
+            },
+            "single_source_routes": []
+          }
+        },
+        "started_at": "2026-12-10T21:03:00.024159",
+        "finished_at": "2026-12-10T21:03:00.050226",
+        "duration_ms": 4,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "load_factory_model",
+            "arguments": {
+              "dataset_id": "DS-01330c2a61"
+            },
+            "result": {
+              "factory": "Synthetic Demo Plant: Polymer Packaging Line",
+              "synthetic": true,
+              "machines": 6,
+              "products": 8,
+              "orders": 1,
+              "materials": 5,
+              "stages": {
+                "FORMING": [
+                  "IM-01",
+                  "IM-02",
+                  "IM-03",
+                  "BM-01"
+                ],
+                "FINISHING": [
+                  "PK-01",
+                  "PK-02"
+                ]
+              },
+              "horizon_hours": 72,
+              "slot_minutes": 15,
+              "total_units_ordered": 110000
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "compute_capacity_load",
+            "arguments": {
+              "demand_multiplier": 1.0
+            },
+            "result": {
+              "machine_available_hours": {
+                "IM-01": 56.0,
+                "IM-02": 54.0,
+                "IM-03": 60.0,
+                "BM-01": 56.0,
+                "PK-01": 36.0,
+                "PK-02": 36.0
+              },
+              "group_load": [
+                {
+                  "machines": [
+                    "IM-01",
+                    "IM-02",
+                    "IM-03"
+                  ],
+                  "required_hours": 11.64,
+                  "available_hours": 170.0,
+                  "load_pct": 6.8
+                },
+                {
+                  "machines": [
+                    "PK-01",
+                    "PK-02"
+                  ],
+                  "required_hours": 2.44,
+                  "available_hours": 72.0,
+                  "load_pct": 3.4
+                }
+              ],
+              "bottleneck": {
+                "machines": [
+                  "IM-01",
+                  "IM-02",
+                  "IM-03"
+                ],
+                "required_hours": 11.64,
+                "available_hours": 170.0,
+                "load_pct": 6.8
+              },
+              "single_source_routes": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "seq": 2,
+        "agent": "Data Quality Agent",
+        "role": "Checks integrity, coverage, plausibility and pre-feasibility of factory data.",
+        "status": "COMPLETED",
+        "summary": "Data usable: 0 critical, 0 warning(s), quality score 100/100.",
+        "error": null,
+        "output": {
+          "issues": [
+            {
+              "severity": "INFO",
+              "code": "NO_EMISSION_FACTOR",
+              "message": "No documented grid emission factor configured: CO2e will not be reported."
+            },
+            {
+              "severity": "INFO",
+              "code": "SYNTHETIC_DATA",
+              "message": "SYNTHETIC DEMO DATA. Fictional plant created for the OPTIFACT prototype. Not measured at, or supplied by, any real factory. Results are simulations."
+            }
+          ],
+          "blocking_errors": [],
+          "warning_details": [],
+          "materials": [
+            {
+              "material": "PP-H",
+              "min_required_kg": 284.84,
+              "available_in_horizon_kg": 3000.0,
+              "coverage_pct": 1053.2,
+              "sufficient": true
+            },
+            {
+              "material": "HDPE",
+              "min_required_kg": 0.0,
+              "available_in_horizon_kg": 2300.0,
+              "coverage_pct": null,
+              "sufficient": true
+            },
+            {
+              "material": "MB-WHT",
+              "min_required_kg": 5.81,
+              "available_in_horizon_kg": 60.0,
+              "coverage_pct": 1032.2,
+              "sufficient": true
+            },
+            {
+              "material": "MB-BLU",
+              "min_required_kg": 0.0,
+              "available_in_horizon_kg": 40.0,
+              "coverage_pct": null,
+              "sufficient": true
+            },
+            {
+              "material": "MB-BLK",
+              "min_required_kg": 0.0,
+              "available_in_horizon_kg": 30.0,
+              "coverage_pct": null,
+              "sufficient": true
+            }
+          ],
+          "records": {
+            "valid_records": [
+              "info",
+              "machines[0]",
+              "machines[1]",
+              "machines[2]",
+              "machines[3]",
+              "machines[4]",
+              "machines[5]",
+              "products[0]",
+              "products[1]",
+              "products[2]",
+              "products[3]",
+              "products[4]",
+              "products[5]",
+              "products[6]",
+              "products[7]",
+              "routings[0]",
+              "routings[1]",
+              "routings[2]",
+              "routings[3]",
+              "routings[4]",
+              "routings[5]",
+              "routings[6]",
+              "routings[7]",
+              "routings[8]",
+              "routings[9]",
+              "... 121 more"
+            ],
+            "invalid_records": [],
+            "missing_fields": [],
+            "valid_count": 146,
+            "invalid_count": 0,
+            "missing_count": 0,
+            "scope": "schema validation only; cross-record checks are reported separately"
+          },
+          "critical": 0,
+          "warnings": 0,
+          "score_method": "max(0, 100 - 25*critical - 5*warnings)",
+          "quality_score": 100
+        },
+        "started_at": "2026-12-10T21:03:01.223842",
+        "finished_at": "2026-12-10T21:03:01.81701",
+        "duration_ms": 574,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "inspect_record_schemas",
+            "arguments": {
+              "timeout_s": 30
+            },
+            "result": {
+              "valid_records": [
+                "info",
+                "machines[0]",
+                "machines[1]",
+                "machines[2]",
+                "machines[3]",
+                "machines[4]",
+                "machines[5]",
+                "products[0]",
+                "products[1]",
+                "products[2]",
+                "products[3]",
+                "products[4]",
+                "products[5]",
+                "products[6]",
+                "products[7]",
+                "routings[0]",
+                "routings[1]",
+                "routings[2]",
+                "routings[3]",
+                "routings[4]",
+                "routings[5]",
+                "routings[6]",
+                "routings[7]",
+                "routings[8]",
+                "routings[9]",
+                "... 121 more"
+              ],
+              "invalid_records": [],
+              "missing_fields": [],
+              "valid_count": 146,
+              "invalid_count": 0,
+              "missing_count": 0,
+              "scope": "schema validation only; cross-record checks are reported separately"
+            },
+            "status": "OK",
+            "duration_ms": 565,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "check_referential_integrity",
+            "arguments": {},
+            "result": {
+              "issues": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 3,
+            "tool": "check_routing_coverage",
+            "arguments": {},
+            "result": {
+              "issues": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 4,
+            "tool": "check_tariff_coverage",
+            "arguments": {
+              "periods": 5
+            },
+            "result": {
+              "issues": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 5,
+            "tool": "check_physical_plausibility",
+            "arguments": {},
+            "result": {
+              "issues": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 6,
+            "tool": "check_order_time_windows",
+            "arguments": {
+              "demand_multiplier": 1.0,
+              "deadline_shift_hours": 0.0,
+              "enforce_material_constraints": true
+            },
+            "result": {
+              "issues": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 7,
+            "tool": "check_material_sufficiency",
+            "arguments": {
+              "demand_multiplier": 1.0,
+              "deadline_shift_hours": 0.0,
+              "enforce_material_constraints": true
+            },
+            "result": {
+              "materials": [
+                {
+                  "material": "PP-H",
+                  "min_required_kg": 284.84,
+                  "available_in_horizon_kg": 3000.0,
+                  "coverage_pct": 1053.2,
+                  "sufficient": true
+                },
+                {
+                  "material": "HDPE",
+                  "min_required_kg": 0.0,
+                  "available_in_horizon_kg": 2300.0,
+                  "coverage_pct": null,
+                  "sufficient": true
+                },
+                {
+                  "material": "MB-WHT",
+                  "min_required_kg": 5.81,
+                  "available_in_horizon_kg": 60.0,
+                  "coverage_pct": 1032.2,
+                  "sufficient": true
+                },
+                {
+                  "material": "MB-BLU",
+                  "min_required_kg": 0.0,
+                  "available_in_horizon_kg": 40.0,
+                  "coverage_pct": null,
+                  "sufficient": true
+                },
+                {
+                  "material": "MB-BLK",
+                  "min_required_kg": 0.0,
+                  "available_in_horizon_kg": 30.0,
+                  "coverage_pct": null,
+                  "sufficient": true
+                }
+              ]
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "seq": 3,
+        "agent": "Energy Intelligence Agent",
+        "role": "Analyses tariffs, machine energy profiles and achievable energy bounds.",
+        "status": "COMPLETED",
+        "summary": "Highest tariff is 2.088x the lowest. Machine choice changes specific energy by up to 80.4% per product. Process-energy lower bound 526.3 kWh. CO2e disabled (no documented factor).",
+        "error": null,
+        "output": {
+          "tariff": {
+            "band_hours_per_day": {
+              "OFF_PEAK": 8.0,
+              "SHOULDER": 12.0,
+              "PEAK": 4.0
+            },
+            "price_jod_per_kwh": {
+              "OFF_PEAK": 0.068,
+              "SHOULDER": 0.098,
+              "PEAK": 0.142
+            },
+            "peak_to_offpeak_ratio": 2.088,
+            "notice": "Illustrative synthetic time-of-use tariff for demonstration. Not an official NEPCO/EDCO/JEPCO/IDECO rate schedule.",
+            "periods": [
+              {
+                "band": "OFF_PEAK",
+                "start_hour": 0.0,
+                "end_hour": 7.0,
+                "price_jod_per_kwh": 0.068
+              },
+              {
+                "band": "SHOULDER",
+                "start_hour": 7.0,
+                "end_hour": 17.0,
+                "price_jod_per_kwh": 0.098
+              },
+              {
+                "band": "PEAK",
+                "start_hour": 17.0,
+                "end_hour": 21.0,
+                "price_jod_per_kwh": 0.142
+              },
+              {
+                "band": "SHOULDER",
+                "start_hour": 21.0,
+                "end_hour": 23.0,
+                "price_jod_per_kwh": 0.098
+              },
+              {
+                "band": "OFF_PEAK",
+                "start_hour": 23.0,
+                "end_hour": 24.0,
+                "price_jod_per_kwh": 0.068
+              }
+            ]
+          },
+          "ranking": {
+            "products": [
+              {
+                "product": "BTL-1L-NAT",
+                "options": [
+                  {
+                    "machine": "BM-01",
+                    "kwh_per_1000_units": 80.434,
+                    "scrap_pct": 2.8
+                  }
+                ],
+                "best_machine": "BM-01",
+                "spread_pct": 0
+              },
+              {
+                "product": "BTL-1L-WHT",
+                "options": [
+                  {
+                    "machine": "BM-01",
+                    "kwh_per_1000_units": 80.434,
+                    "scrap_pct": 2.8
+                  }
+                ],
+                "best_machine": "BM-01",
+                "spread_pct": 0
+              },
+              {
+                "product": "CAP-28-BLU",
+                "options": [
+                  {
+                    "machine": "IM-02",
+                    "kwh_per_1000_units": 4.34,
+                    "scrap_pct": 1.6
+                  },
+                  {
+                    "machine": "IM-03",
+                    "kwh_per_1000_units": 6.568,
+                    "scrap_pct": 2.4
+                  },
+                  {
+                    "machine": "IM-01",
+                    "kwh_per_1000_units": 7.83,
+                    "scrap_pct": 3.5
+                  }
+                ],
+                "best_machine": "IM-02",
+                "spread_pct": 80.4
+              },
+              {
+                "product": "CAP-28-WHT",
+                "options": [
+                  {
+                    "machine": "IM-02",
+                    "kwh_per_1000_units": 4.34,
+                    "scrap_pct": 1.6
+                  },
+                  {
+                    "machine": "IM-03",
+                    "kwh_per_1000_units": 6.568,
+                    "scrap_pct": 2.4
+                  },
+                  {
+                    "machine": "IM-01",
+                    "kwh_per_1000_units": 7.83,
+                    "scrap_pct": 3.5
+                  }
+                ],
+                "best_machine": "IM-02",
+                "spread_pct": 80.4
+              },
+              {
+                "product": "CAP-38-BLK",
+                "options": [
+                  {
+                    "machine": "IM-02",
+                    "kwh_per_1000_units": 6.426,
+                    "scrap_pct": 1.6
+                  },
+                  {
+                    "machine": "IM-03",
+                    "kwh_per_1000_units": 9.524,
+                    "scrap_pct": 2.5
+                  },
+                  {
+                    "machine": "IM-01",
+                    "kwh_per_1000_units": 11.334,
+                    "scrap_pct": 3.5
+                  }
+                ],
+                "best_machine": "IM-02",
+                "spread_pct": 76.4
+              },
+              {
+                "product": "CTN-1000-WHT",
+                "options": [
+                  {
+                    "machine": "IM-02",
+                    "kwh_per_1000_units": 45.536,
+                    "scrap_pct": 1.7
+                  },
+                  {
+                    "machine": "IM-01",
+                    "kwh_per_1000_units": 76.446,
+                    "scrap_pct": 3.2
+                  }
+                ],
+                "best_machine": "IM-02",
+                "spread_pct": 67.9
+              },
+              {
+                "product": "CTN-500-NAT",
+                "options": [
+                  {
+                    "machine": "IM-02",
+                    "kwh_per_1000_units": 28.553,
+                    "scrap_pct": 1.5
+                  },
+                  {
+                    "machine": "IM-03",
+                    "kwh_per_1000_units": 42.473,
+                    "scrap_pct": 2.2
+                  },
+                  {
+                    "machine": "IM-01",
+                    "kwh_per_1000_units": 49.485,
+                    "scrap_pct": 3.0
+                  }
+                ],
+                "best_machine": "IM-02",
+                "spread_pct": 73.3
+              },
+              {
+                "product": "PAIL-5L-BLU",
+                "options": [
+                  {
+                    "machine": "IM-03",
+                    "kwh_per_1000_units": 239.562,
+                    "scrap_pct": 2.6
+                  },
+                  {
+                    "machine": "IM-01",
+                    "kwh_per_1000_units": 289.575,
+                    "scrap_pct": 3.8
+                  }
+                ],
+                "best_machine": "IM-03",
+                "spread_pct": 20.9
+              }
+            ]
+          },
+          "bounds": {
+            "process_kwh_lower_bound": 526.3,
+            "cost_lower_bound_jod": 35.79,
+            "note": "Bounds ignore capacity, deadlines and changeovers; real plans cannot beat them."
+          },
+          "emission": {
+            "co2e_enabled": false,
+            "factor_kg_per_kwh": null,
+            "source": null
+          },
+          "off_peak": {
+            "available_off_peak_hours": {
+              "IM-01": 24.0,
+              "IM-02": 24.0,
+              "IM-03": 24.0,
+              "BM-01": 24.0,
+              "PK-01": 3.0,
+              "PK-02": 3.0
+            }
+          }
+        },
+        "started_at": "2026-12-10T21:03:02.925826",
+        "finished_at": "2026-12-10T21:03:02.954459",
+        "duration_ms": 6,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "analyse_tariff_structure",
+            "arguments": {
+              "periods": 5
+            },
+            "result": {
+              "band_hours_per_day": {
+                "OFF_PEAK": 8.0,
+                "SHOULDER": 12.0,
+                "PEAK": 4.0
+              },
+              "price_jod_per_kwh": {
+                "OFF_PEAK": 0.068,
+                "SHOULDER": 0.098,
+                "PEAK": 0.142
+              },
+              "peak_to_offpeak_ratio": 2.088,
+              "notice": "Illustrative synthetic time-of-use tariff for demonstration. Not an official NEPCO/EDCO/JEPCO/IDECO rate schedule.",
+              "periods": [
+                {
+                  "band": "OFF_PEAK",
+                  "start_hour": 0.0,
+                  "end_hour": 7.0,
+                  "price_jod_per_kwh": 0.068
+                },
+                {
+                  "band": "SHOULDER",
+                  "start_hour": 7.0,
+                  "end_hour": 17.0,
+                  "price_jod_per_kwh": 0.098
+                },
+                {
+                  "band": "PEAK",
+                  "start_hour": 17.0,
+                  "end_hour": 21.0,
+                  "price_jod_per_kwh": 0.142
+                },
+                {
+                  "band": "SHOULDER",
+                  "start_hour": 21.0,
+                  "end_hour": 23.0,
+                  "price_jod_per_kwh": 0.098
+                },
+                {
+                  "band": "OFF_PEAK",
+                  "start_hour": 23.0,
+                  "end_hour": 24.0,
+                  "price_jod_per_kwh": 0.068
+                }
+              ]
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "rank_machine_energy_profiles",
+            "arguments": {},
+            "result": {
+              "products": [
+                {
+                  "product": "BTL-1L-NAT",
+                  "options": [
+                    {
+                      "machine": "BM-01",
+                      "kwh_per_1000_units": 80.434,
+                      "scrap_pct": 2.8
+                    }
+                  ],
+                  "best_machine": "BM-01",
+                  "spread_pct": 0
+                },
+                {
+                  "product": "BTL-1L-WHT",
+                  "options": [
+                    {
+                      "machine": "BM-01",
+                      "kwh_per_1000_units": 80.434,
+                      "scrap_pct": 2.8
+                    }
+                  ],
+                  "best_machine": "BM-01",
+                  "spread_pct": 0
+                },
+                {
+                  "product": "CAP-28-BLU",
+                  "options": [
+                    {
+                      "machine": "IM-02",
+                      "kwh_per_1000_units": 4.34,
+                      "scrap_pct": 1.6
+                    },
+                    {
+                      "machine": "IM-03",
+                      "kwh_per_1000_units": 6.568,
+                      "scrap_pct": 2.4
+                    },
+                    {
+                      "machine": "IM-01",
+                      "kwh_per_1000_units": 7.83,
+                      "scrap_pct": 3.5
+                    }
+                  ],
+                  "best_machine": "IM-02",
+                  "spread_pct": 80.4
+                },
+                {
+                  "product": "CAP-28-WHT",
+                  "options": [
+                    {
+                      "machine": "IM-02",
+                      "kwh_per_1000_units": 4.34,
+                      "scrap_pct": 1.6
+                    },
+                    {
+                      "machine": "IM-03",
+                      "kwh_per_1000_units": 6.568,
+                      "scrap_pct": 2.4
+                    },
+                    {
+                      "machine": "IM-01",
+                      "kwh_per_1000_units": 7.83,
+                      "scrap_pct": 3.5
+                    }
+                  ],
+                  "best_machine": "IM-02",
+                  "spread_pct": 80.4
+                },
+                {
+                  "product": "CAP-38-BLK",
+                  "options": [
+                    {
+                      "machine": "IM-02",
+                      "kwh_per_1000_units": 6.426,
+                      "scrap_pct": 1.6
+                    },
+                    {
+                      "machine": "IM-03",
+                      "kwh_per_1000_units": 9.524,
+                      "scrap_pct": 2.5
+                    },
+                    {
+                      "machine": "IM-01",
+                      "kwh_per_1000_units": 11.334,
+                      "scrap_pct": 3.5
+                    }
+                  ],
+                  "best_machine": "IM-02",
+                  "spread_pct": 76.4
+                },
+                {
+                  "product": "CTN-1000-WHT",
+                  "options": [
+                    {
+                      "machine": "IM-02",
+                      "kwh_per_1000_units": 45.536,
+                      "scrap_pct": 1.7
+                    },
+                    {
+                      "machine": "IM-01",
+                      "kwh_per_1000_units": 76.446,
+                      "scrap_pct": 3.2
+                    }
+                  ],
+                  "best_machine": "IM-02",
+                  "spread_pct": 67.9
+                },
+                {
+                  "product": "CTN-500-NAT",
+                  "options": [
+                    {
+                      "machine": "IM-02",
+                      "kwh_per_1000_units": 28.553,
+                      "scrap_pct": 1.5
+                    },
+                    {
+                      "machine": "IM-03",
+                      "kwh_per_1000_units": 42.473,
+                      "scrap_pct": 2.2
+                    },
+                    {
+                      "machine": "IM-01",
+                      "kwh_per_1000_units": 49.485,
+                      "scrap_pct": 3.0
+                    }
+                  ],
+                  "best_machine": "IM-02",
+                  "spread_pct": 73.3
+                },
+                {
+                  "product": "PAIL-5L-BLU",
+                  "options": [
+                    {
+                      "machine": "IM-03",
+                      "kwh_per_1000_units": 239.562,
+                      "scrap_pct": 2.6
+                    },
+                    {
+                      "machine": "IM-01",
+                      "kwh_per_1000_units": 289.575,
+                      "scrap_pct": 3.8
+                    }
+                  ],
+                  "best_machine": "IM-03",
+                  "spread_pct": 20.9
+                }
+              ]
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 3,
+            "tool": "compute_off_peak_capacity",
+            "arguments": {},
+            "result": {
+              "available_off_peak_hours": {
+                "IM-01": 24.0,
+                "IM-02": 24.0,
+                "IM-03": 24.0,
+                "BM-01": 24.0,
+                "PK-01": 3.0,
+                "PK-02": 3.0
+              }
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 4,
+            "tool": "compute_energy_lower_bounds",
+            "arguments": {
+              "demand_multiplier": 1.0
+            },
+            "result": {
+              "process_kwh_lower_bound": 526.3,
+              "cost_lower_bound_jod": 35.79,
+              "note": "Bounds ignore capacity, deadlines and changeovers; real plans cannot beat them."
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 5,
+            "tool": "check_emission_factor",
+            "arguments": {},
+            "result": {
+              "co2e_enabled": false,
+              "factor_kg_per_kwh": null,
+              "source": null
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "seq": 4,
+        "agent": "Production Planning Agent",
+        "role": "Explodes orders into routed operations, durations, time windows and material needs.",
+        "status": "COMPLETED",
+        "summary": "2 operations (1 orders x 2 stages) with 5 machine options on a 288-slot grid (15 min).",
+        "error": null,
+        "output": {
+          "operations": [
+            {
+              "op": "SO-101/FORM",
+              "stage": "FORMING",
+              "qty": 110000,
+              "release_h": 2.0,
+              "due_h": 30.0,
+              "options": [
+                {
+                  "machine": "IM-01",
+                  "hours": 12.75,
+                  "kwh": 867.0
+                },
+                {
+                  "machine": "IM-02",
+                  "hours": 11.75,
+                  "kwh": 481.75
+                },
+                {
+                  "machine": "IM-03",
+                  "hours": 14.5,
+                  "kwh": 725.0
+                }
+              ]
+            },
+            {
+              "op": "SO-101/FIN",
+              "stage": "FINISHING",
+              "qty": 110000,
+              "release_h": 2.0,
+              "due_h": 30.0,
+              "options": [
+                {
+                  "machine": "PK-01",
+                  "hours": 2.5,
+                  "kwh": 50.0
+                },
+                {
+                  "machine": "PK-02",
+                  "hours": 4.5,
+                  "kwh": 49.5
+                }
+              ]
+            }
+          ],
+          "materials": [
+            {
+              "material": "PP-H",
+              "requirement_range_kg": [
+                284.84,
+                290.45
+              ],
+              "availability_steps": [
+                {
+                  "before_h": 26.0,
+                  "cumulative_kg": 1600.0
+                },
+                {
+                  "before_h": 72.0,
+                  "cumulative_kg": 3000.0
+                }
+              ]
+            },
+            {
+              "material": "HDPE",
+              "requirement_range_kg": [
+                0.0,
+                0.0
+              ],
+              "availability_steps": [
+                {
+                  "before_h": 20.0,
+                  "cumulative_kg": 1100.0
+                },
+                {
+                  "before_h": 72.0,
+                  "cumulative_kg": 2300.0
+                }
+              ]
+            },
+            {
+              "material": "MB-WHT",
+              "requirement_range_kg": [
+                5.81,
+                5.93
+              ],
+              "availability_steps": [
+                {
+                  "before_h": 72.0,
+                  "cumulative_kg": 60.0
+                }
+              ]
+            },
+            {
+              "material": "MB-BLU",
+              "requirement_range_kg": [
+                0.0,
+                0.0
+              ],
+              "availability_steps": [
+                {
+                  "before_h": 72.0,
+                  "cumulative_kg": 40.0
+                }
+              ]
+            },
+            {
+              "material": "MB-BLK",
+              "requirement_range_kg": [
+                0.0,
+                0.0
+              ],
+              "availability_steps": [
+                {
+                  "before_h": 72.0,
+                  "cumulative_kg": 30.0
+                }
+              ]
+            }
+          ]
+        },
+        "started_at": "2026-12-10T21:03:04.161889",
+        "finished_at": "2026-12-10T21:03:04.186463",
+        "duration_ms": 5,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "build_operations",
+            "arguments": {
+              "demand_multiplier": 1.0,
+              "deadline_shift_hours": 0.0,
+              "enforce_material_constraints": true
+            },
+            "result": {
+              "operations": 2,
+              "machine_options": 5,
+              "horizon_slots": 288,
+              "slot_minutes": 15,
+              "transfer_lag_slots": 2
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "tabulate_operations",
+            "arguments": {},
+            "result": {
+              "operations": [
+                {
+                  "op": "SO-101/FORM",
+                  "stage": "FORMING",
+                  "qty": 110000,
+                  "release_h": 2.0,
+                  "due_h": 30.0,
+                  "options": [
+                    {
+                      "machine": "IM-01",
+                      "hours": 12.75,
+                      "kwh": 867.0
+                    },
+                    {
+                      "machine": "IM-02",
+                      "hours": 11.75,
+                      "kwh": 481.75
+                    },
+                    {
+                      "machine": "IM-03",
+                      "hours": 14.5,
+                      "kwh": 725.0
+                    }
+                  ]
+                },
+                {
+                  "op": "SO-101/FIN",
+                  "stage": "FINISHING",
+                  "qty": 110000,
+                  "release_h": 2.0,
+                  "due_h": 30.0,
+                  "options": [
+                    {
+                      "machine": "PK-01",
+                      "hours": 2.5,
+                      "kwh": 50.0
+                    },
+                    {
+                      "machine": "PK-02",
+                      "hours": 4.5,
+                      "kwh": 49.5
+                    }
+                  ]
+                }
+              ]
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 3,
+            "tool": "plan_material_requirements",
+            "arguments": {},
+            "result": {
+              "materials": [
+                {
+                  "material": "PP-H",
+                  "requirement_range_kg": [
+                    284.84,
+                    290.45
+                  ],
+                  "availability_steps": [
+                    {
+                      "before_h": 26.0,
+                      "cumulative_kg": 1600.0
+                    },
+                    {
+                      "before_h": 72.0,
+                      "cumulative_kg": 3000.0
+                    }
+                  ]
+                },
+                {
+                  "material": "HDPE",
+                  "requirement_range_kg": [
+                    0.0,
+                    0.0
+                  ],
+                  "availability_steps": [
+                    {
+                      "before_h": 20.0,
+                      "cumulative_kg": 1100.0
+                    },
+                    {
+                      "before_h": 72.0,
+                      "cumulative_kg": 2300.0
+                    }
+                  ]
+                },
+                {
+                  "material": "MB-WHT",
+                  "requirement_range_kg": [
+                    5.81,
+                    5.93
+                  ],
+                  "availability_steps": [
+                    {
+                      "before_h": 72.0,
+                      "cumulative_kg": 60.0
+                    }
+                  ]
+                },
+                {
+                  "material": "MB-BLU",
+                  "requirement_range_kg": [
+                    0.0,
+                    0.0
+                  ],
+                  "availability_steps": [
+                    {
+                      "before_h": 72.0,
+                      "cumulative_kg": 40.0
+                    }
+                  ]
+                },
+                {
+                  "material": "MB-BLK",
+                  "requirement_range_kg": [
+                    0.0,
+                    0.0
+                  ],
+                  "availability_steps": [
+                    {
+                      "before_h": 72.0,
+                      "cumulative_kg": 30.0
+                    }
+                  ]
+                }
+              ]
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "seq": 5,
+        "agent": "Optimization Agent",
+        "role": "Builds the baseline plan and solves the CP-SAT scheduling model.",
+        "status": "COMPLETED",
+        "summary": "CP-SAT status OPTIMAL in 0.005 s, objective 610687 (bound 610687, gap 0.0%).",
+        "error": null,
+        "output": {
+          "engine": "Google OR-Tools CP-SAT",
+          "status": "OPTIMAL",
+          "has_solution": true,
+          "objective_value": 610687,
+          "best_bound": 610687,
+          "gap_pct": 0.0,
+          "wall_time_s": 0.005,
+          "build_time_s": 0.003,
+          "time_limit_s": 10.0,
+          "workers": 1,
+          "num_variables": 41,
+          "num_constraints": 90,
+          "num_conflicts": 0,
+          "num_branches": 0,
+          "hint_used": true,
+          "structural_issues": []
+        },
+        "started_at": "2026-12-10T21:03:05.353832",
+        "finished_at": "2026-12-10T21:03:05.389345",
+        "duration_ms": 15,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "run_baseline_edd_heuristic",
+            "arguments": {},
+            "result": {
+              "scheduled_ops": 2,
+              "unscheduled": [],
+              "method": "Earliest-Due-Date dispatching, earliest-finish machine choice, ASAP start (tariff-, energy- and waste-agnostic)"
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "evaluate_baseline_schedule",
+            "arguments": {},
+            "result": {
+              "total_kwh": 563.25,
+              "electricity_cost_jod": 48.104,
+              "peak_kwh": 0.0,
+              "waste_kg": 14.65
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 3,
+            "tool": "solve_cpsat_model",
+            "arguments": {
+              "weights": {
+                "cost": 5,
+                "energy": 5,
+                "waste": 5,
+                "peak": 3
+              },
+              "time_limit_s": 10.0,
+              "workers": 1,
+              "warm_start_from_baseline": true
+            },
+            "result": {
+              "engine": "Google OR-Tools CP-SAT",
+              "status": "OPTIMAL",
+              "has_solution": true,
+              "objective_value": 610687,
+              "best_bound": 610687,
+              "gap_pct": 0.0,
+              "wall_time_s": 0.005,
+              "build_time_s": 0.003,
+              "time_limit_s": 10.0,
+              "workers": 1,
+              "num_variables": 41,
+              "num_constraints": 90,
+              "num_conflicts": 0,
+              "num_branches": 0,
+              "hint_used": true,
+              "structural_issues": []
+            },
+            "status": "OK",
+            "duration_ms": 9,
+            "error": null
+          },
+          {
+            "seq": 4,
+            "tool": "evaluate_optimized_schedule",
+            "arguments": {},
+            "result": {
+              "total_kwh": 563.25,
+              "electricity_cost_jod": 48.104,
+              "peak_kwh": 0.0,
+              "waste_kg": 14.65
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "seq": 6,
+        "agent": "Independent Validation Agent",
+        "role": "Independently re-verifies every hard constraint, KPI and solver claim.",
+        "status": "COMPLETED",
+        "summary": "Optimized plan independently verified: 12/12 checks passed.",
+        "error": null,
+        "output": {
+          "baseline": {
+            "passed": true,
+            "summary": "10/10 checks passed"
+          },
+          "optimized": {
+            "passed": true,
+            "summary": "12/12 checks passed",
+            "checks": [
+              {
+                "id": "C1",
+                "name": "Every operation scheduled exactly once",
+                "passed": true,
+                "checked": 2,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C2",
+                "name": "Machine eligibility (routing exists, correct stage)",
+                "passed": true,
+                "checked": 2,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C3",
+                "name": "Release times and planning horizon",
+                "passed": true,
+                "checked": 2,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C4",
+                "name": "Delivery deadlines met",
+                "passed": true,
+                "checked": 1,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C5",
+                "name": "Forming -> finishing precedence incl. transfer lag",
+                "passed": true,
+                "checked": 1,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C6",
+                "name": "No overlapping jobs / changeovers on any machine",
+                "passed": true,
+                "checked": 2,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C7",
+                "name": "Maintenance windows and unstaffed periods respected",
+                "passed": true,
+                "checked": 28,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C8",
+                "name": "Material inventory and delivery timing",
+                "passed": true,
+                "checked": 5,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C9",
+                "name": "Order quantities fully produced through both stages",
+                "passed": true,
+                "checked": 1,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C10",
+                "name": "Process kWh independently recomputed from routing table",
+                "passed": true,
+                "checked": 1,
+                "violations": [],
+                "violation_count": 0
+              },
+              {
+                "id": "C11",
+                "name": "Solver objective reproduced from schedule",
+                "passed": true,
+                "checked": 1,
+                "violation_count": 0,
+                "violations": [],
+                "detail": {
+                  "timing_terms": 229807,
+                  "machine_terms": 292615,
+                  "changeover_terms": 88265,
+                  "total": 610687
+                }
+              },
+              {
+                "id": "C12",
+                "name": "Solver status claim consistent with bound",
+                "passed": true,
+                "checked": 1,
+                "violation_count": 0,
+                "violations": [],
+                "detail": {
+                  "status": "OPTIMAL",
+                  "consistent": true,
+                  "note": "objective equals proven bound"
+                }
+              }
+            ]
+          }
+        },
+        "started_at": "2026-12-10T21:03:06.551568",
+        "finished_at": "2026-12-10T21:03:06.57511",
+        "duration_ms": 5,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "validate_baseline_plan",
+            "arguments": {
+              "ops": 2
+            },
+            "result": {
+              "passed": true,
+              "summary": "10/10 checks passed"
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "validate_optimized_plan",
+            "arguments": {
+              "ops": 2
+            },
+            "result": {
+              "passed": true,
+              "summary": "12/12 checks passed",
+              "failed": []
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "seq": 7,
+        "agent": "Decision Explanation Agent",
+        "role": "Explains the decision using only verified, deterministic numbers (LLM optional, grounded).",
+        "status": "COMPLETED",
+        "summary": "Explanation generated (deterministic; LLM disabled by configuration).",
+        "error": null,
+        "output": {
+          "text": "All figures are simulated on a synthetic demo dataset, not factory measurements. CP-SAT proved this plan OPTIMAL for the stated objective in 0.005 s. Electricity consumption does NOT fall: 563.2 kWh vs 563.2 kWh (+0.0 kWh). Electricity cost moves from 48.10 JOD to 48.10 JOD (+0.00 JOD): +0.00 JOD from energy volume and +0.00 JOD from tariff timing. Peak-period energy changes from 0.0 kWh to 0.0 kWh; material waste from 14.7 kg to 14.7 kg. 1 of 1 orders finish on time. Independent validation: 12/12 checks passed. CO2e is not reported because no documented grid emission factor is configured. Compared with the baseline, 1 operations changed machine or start time; 0 changed machine. These are observed changes, not proof of why each choice was made. The solver does not provide a causal reason for each machine or timing choice. Alternative checks hold all other operations fixed; they do not establish a unique reason for the solver's choice. For SO-101/FORM, using IM-01 at hour 2 fails: Forming -> finishing precedence incl. transfer lag. For SO-101/FIN, using PK-01 at hour 14.25 is feasible and ties the weighted objective (alternative minus chosen: +0). Checked 4 sampled alternatives; untested alternatives and coordinated rescheduling may differ.",
+          "source": "deterministic",
+          "detail": "LLM disabled by configuration"
+        },
+        "started_at": "2026-12-10T21:03:07.813582",
+        "finished_at": "2026-12-10T21:03:07.837698",
+        "duration_ms": 7,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "compare_baseline_vs_optimized",
+            "arguments": {},
+            "result": {
+              "rows": [
+                {
+                  "key": "total_kwh",
+                  "label": "Electricity consumption",
+                  "unit": "kWh",
+                  "baseline": 563.25,
+                  "optimized": 563.25,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "electricity_cost_jod",
+                  "label": "Electricity cost",
+                  "unit": "JOD",
+                  "baseline": 48.104,
+                  "optimized": 48.104,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "peak_kwh",
+                  "label": "Peak-period energy",
+                  "unit": "kWh",
+                  "baseline": 0.0,
+                  "optimized": 0.0,
+                  "delta": 0.0,
+                  "delta_pct": null
+                },
+                {
+                  "key": "max_demand_kw",
+                  "label": "Maximum 15-min demand",
+                  "unit": "kW",
+                  "baseline": 41.0,
+                  "optimized": 41.0,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "waste_kg",
+                  "label": "Material waste",
+                  "unit": "kg",
+                  "baseline": 14.65,
+                  "optimized": 14.65,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "energy_intensity_kwh_per_kg",
+                  "label": "Energy intensity",
+                  "unit": "kWh/kg",
+                  "baseline": 1.9694,
+                  "optimized": 1.9694,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "energy_intensity_kwh_per_1000_units",
+                  "label": "Energy intensity",
+                  "unit": "kWh/1000 units",
+                  "baseline": 5.1205,
+                  "optimized": 5.1205,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "material_yield_pct",
+                  "label": "Material yield",
+                  "unit": "%",
+                  "baseline": 95.127,
+                  "optimized": 95.127,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "changeover_count",
+                  "label": "Changeovers",
+                  "unit": "count",
+                  "baseline": 1,
+                  "optimized": 1,
+                  "delta": 0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "changeover_hours",
+                  "label": "Changeover time",
+                  "unit": "h",
+                  "baseline": 1.75,
+                  "optimized": 1.75,
+                  "delta": 0.0,
+                  "delta_pct": 0.0
+                },
+                {
+                  "key": "makespan_hours",
+                  "label": "Makespan",
+                  "unit": "h",
+                  "baseline": 16.75,
+                  "optimized": 17.0,
+                  "delta": 0.25,
+                  "delta_pct": 1.49
+                }
+              ],
+              "kwh_decomposition": {
+                "process_kwh_delta": 0.0,
+                "changeover_kwh_delta": 0.0
+              },
+              "cost_decomposition": {
+                "from_energy_volume_jod": 0.0,
+                "from_tariff_timing_jod": 0.0,
+                "total_delta_jod": 0.0
+              },
+              "waste_decomposition": {
+                "scrap_kg_delta": 0.0,
+                "purge_kg_delta": 0.0
+              }
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 2,
+            "tool": "list_plan_changes",
+            "arguments": {},
+            "result": {
+              "changed_ops": 1,
+              "machine_changes": 0
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 3,
+            "tool": "compose_grounded_narrative",
+            "arguments": {
+              "source": "deterministic"
+            },
+            "result": {
+              "text": "All figures are simulated on a synthetic demo dataset, not factory measurements. CP-SAT proved this plan OPTIMAL for the stated objective in 0.005 s. Electricity consumption does NOT fall: 563.2 kWh vs 563.2 kWh (+0.0 kWh). Electricity cost moves from 48.10 JOD to 48.10 JOD (+0.00 JOD): +0.00 JOD from energy volume and +0.00 JOD from tariff timing. Peak-period energy changes from 0.0 kWh to 0.0 kWh; material waste from 14.7 kg to 14.7 kg. 1 of 1 orders finish on time. Independent validation: 12/12 checks passed. CO2e is not reported because no documented grid emission factor is configured."
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          },
+          {
+            "seq": 4,
+            "tool": "check_decision_alternatives",
+            "arguments": {
+              "max_candidates": 24,
+              "budget_s": 5
+            },
+            "result": {
+              "scope": "Sampled single-operation alternatives with all other operations fixed. Not a proof of global causation.",
+              "candidates": 4,
+              "checked": 4,
+              "truncated": false,
+              "alternatives": [
+                {
+                  "op_id": "SO-101/FORM",
+                  "machine_id": "IM-01",
+                  "start_hour": 2.0,
+                  "scope": "Other operations held fixed; not a global reoptimization.",
+                  "feasible": false,
+                  "blocking_checks": [
+                    {
+                      "id": "C5",
+                      "name": "Forming -> finishing precedence incl. transfer lag",
+                      "violations": [
+                        "SO-101/FIN starts before SO-101/FORM ends + transfer lag"
+                      ]
+                    }
+                  ],
+                  "kind": "alternative_machine"
+                },
+                {
+                  "op_id": "SO-101/FORM",
+                  "machine_id": "IM-03",
+                  "start_hour": 2.0,
+                  "scope": "Other operations held fixed; not a global reoptimization.",
+                  "feasible": false,
+                  "blocking_checks": [
+                    {
+                      "id": "C5",
+                      "name": "Forming -> finishing precedence incl. transfer lag",
+                      "violations": [
+                        "SO-101/FIN starts before SO-101/FORM ends + transfer lag"
+                      ]
+                    },
+                    {
+                      "id": "C6",
+                      "name": "No overlapping jobs / changeovers on any machine",
+                      "violations": [
+                        "IM-03: SO-101/FORM (start h2.00, changeover 135 min) conflicts with initial state ending h0.00"
+                      ]
+                    }
+                  ],
+                  "kind": "alternative_machine"
+                },
+                {
+                  "op_id": "SO-101/FIN",
+                  "machine_id": "PK-01",
+                  "start_hour": 14.25,
+                  "scope": "Other operations held fixed; not a global reoptimization.",
+                  "feasible": true,
+                  "blocking_checks": [],
+                  "objective_delta": 0,
+                  "metric_deltas": {
+                    "total_kwh": 0.0,
+                    "electricity_cost_jod": 0.0,
+                    "peak_kwh": 0.0,
+                    "waste_kg": 0.0
+                  },
+                  "kind": "baseline_reversion"
+                },
+                {
+                  "op_id": "SO-101/FIN",
+                  "machine_id": "PK-02",
+                  "start_hour": 14.5,
+                  "scope": "Other operations held fixed; not a global reoptimization.",
+                  "feasible": false,
+                  "blocking_checks": [
+                    {
+                      "id": "C7",
+                      "name": "Maintenance windows and unstaffed periods respected",
+                      "violations": [
+                        "PK-02: SO-101/FIN overlaps unstaffed window h17.0-h21.0"
+                      ]
+                    }
+                  ],
+                  "kind": "alternative_machine"
+                }
+              ]
+            },
+            "status": "OK",
+            "duration_ms": 1,
+            "error": null
+          },
+          {
+            "seq": 5,
+            "tool": "llm_phrase_with_numeric_grounding",
+            "arguments": {
+              "enabled_by_config": true
+            },
+            "result": {
+              "text": "All figures are simulated on a synthetic demo dataset, not factory measurements. CP-SAT proved this plan OPTIMAL for the stated objective in 0.005 s. Electricity consumption does NOT fall: 563.2 kWh vs 563.2 kWh (+0.0 kWh). Electricity cost moves from 48.10 JOD to 48.10 JOD (+0.00 JOD): +0.00 JOD from energy volume and +0.00 JOD from tariff timing. Peak-period energy changes from 0.0 kWh to 0.0 kWh; material waste from 14.7 kg to 14.7 kg. 1 of 1 orders finish on time. Independent validation: 12/12 checks passed. CO2e is not reported because no documented grid emission factor is configured. Compared with the baseline, 1 operations changed machine or start time; 0 changed machine. These are observed changes, not proof of why each choice was made. The solver does not provide a causal reason for each machine or timing choice. Alternative checks hold all other operations fixed; they do not establish a unique reason for the solver's choice. For SO-101/FORM, using IM-01 at hour 2 fails: Forming -> finishing precedence incl. transfer lag. For SO-101/FIN, using PK-01 at hour 14.25 is feasible and ties the weighted objective (alternative minus chosen: +0). Checked 4 sampled alternatives; untested alternatives and coordinated rescheduling may differ.",
+              "source": "deterministic",
+              "model": null,
+              "detail": "LLM disabled by configuration"
+            },
+            "status": "OK",
+            "duration_ms": 0,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "seq": 8,
+        "agent": "Human Approval Controller",
+        "role": "Persists plans, opens the human review gate and enforces approve / modify / reject.",
+        "status": "COMPLETED",
+        "summary": "Plan PLN-538c56b312 is AWAITING HUMAN APPROVAL. Execution is locked.",
+        "error": null,
+        "output": {
+          "plans": {
+            "BASELINE": "PLN-76ef716f6b",
+            "OPTIMIZED": "PLN-538c56b312"
+          },
+          "gate": "OPEN"
+        },
+        "started_at": "2026-12-10T21:03:07.986294",
+        "finished_at": "2026-12-10T21:03:07.99126",
+        "duration_ms": 4,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "persist_plans_and_open_review",
+            "arguments": {
+              "mission_id": "MSN-ff9ad268cf"
+            },
+            "result": {
+              "BASELINE": "PLN-76ef716f6b",
+              "OPTIMIZED": "PLN-538c56b312"
+            },
+            "status": "OK",
+            "duration_ms": 2,
+            "error": null
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "seq": 9,
+        "agent": "Human Approval Controller",
+        "role": "Persists plans, opens the human review gate and enforces approve / modify / reject.",
+        "status": "FAILED",
+        "summary": "Execution blocked: plan status is PENDING_APPROVAL, not APPROVED by a human",
+        "error": "Execution blocked: plan status is PENDING_APPROVAL, not APPROVED by a human",
+        "output": {
+          "http_code": 409,
+          "plan_status": "PENDING_APPROVAL",
+          "approval_decision_id": null,
+          "approved_by": null
+        },
+        "started_at": "2026-12-10T21:03:08.195952",
+        "finished_at": "2026-12-10T21:03:08.199956",
+        "duration_ms": 2,
+        "tool_calls": [
+          {
+            "seq": 1,
+            "tool": "verify_explicit_approval",
+            "arguments": {
+              "plan_id": "PLN-538c56b312"
+            },
+            "result": {
+              "plan_status": "PENDING_APPROVAL",
+              "approval_decision_id": null,
+              "approved_by": null
+            },
+            "status": "OK",
+            "duration_ms": 1,
+            "error": null
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "id": "PLN-538c56b312",
+    "mission_id": "MSN-ff9ad268cf",
+    "kind": "OPTIMIZED",
+    "version": 1,
+    "parent_id": null,
+    "status": "PENDING_APPROVAL",
+    "assignment": {
+      "SO-101/FORM": [
+        "IM-02",
+        8
+      ],
+      "SO-101/FIN": [
+        "PK-01",
+        58
+      ]
+    },
+    "schedule": {
+      "operations": [
+        {
+          "op_id": "SO-101/FORM",
+          "order_id": "SO-101",
+          "product_id": "CAP-28-WHT",
+          "stage": "FORMING",
+          "machine_id": "IM-02",
+          "start": 8,
+          "end": 55,
+          "duration": 47,
+          "quantity": 110000,
+          "run_kw": 41.0,
+          "kwh": 481.75,
+          "scrap_kg": 4.6504065040650175,
+          "material_kg": {
+            "PP-H": 284.8373983739837,
+            "MB-WHT": 5.8130081300813
+          },
+          "due": 120,
+          "release": 8
+        },
+        {
+          "op_id": "SO-101/FIN",
+          "order_id": "SO-101",
+          "product_id": "CAP-28-WHT",
+          "stage": "FINISHING",
+          "machine_id": "PK-01",
+          "start": 58,
+          "end": 68,
+          "duration": 10,
+          "quantity": 110000,
+          "run_kw": 20.0,
+          "kwh": 50.0,
+          "scrap_kg": 0.0,
+          "material_kg": {},
+          "due": 120,
+          "release": 8
+        }
+      ],
+      "changeovers": [
+        {
+          "machine_id": "IM-02",
+          "from_product_id": "CTN-500-NAT",
+          "to_product_id": "CAP-28-WHT",
+          "before_op_id": "SO-101/FORM",
+          "start": 1,
+          "end": 8,
+          "minutes": 105,
+          "kwh": 31.5,
+          "purge_kg": 10.0
+        }
+      ]
+    },
+    "kpis": {
+      "total_kwh": 563.25,
+      "process_kwh": 531.75,
+      "changeover_kwh": 31.5,
+      "electricity_cost_jod": 48.104,
+      "avg_price_jod_per_kwh": 0.0854,
+      "peak_kwh": 0.0,
+      "shoulder_kwh": 326.75,
+      "off_peak_kwh": 236.5,
+      "peak_share_pct": 0.0,
+      "max_demand_kw": 41.0,
+      "waste_kg": 14.65,
+      "scrap_kg": 4.65,
+      "purge_kg": 10.0,
+      "good_output_kg": 286.0,
+      "units_finished": 110000,
+      "material_yield_pct": 95.127,
+      "energy_intensity_kwh_per_kg": 1.9694,
+      "energy_intensity_kwh_per_1000_units": 5.1205,
+      "changeover_count": 1,
+      "changeover_hours": 1.75,
+      "makespan_hours": 17.0,
+      "late_orders": [],
+      "orders_on_time": 1,
+      "orders_total": 1,
+      "machine_kwh": {
+        "IM-01": 0.0,
+        "IM-02": 513.25,
+        "IM-03": 0.0,
+        "BM-01": 0.0,
+        "PK-01": 50.0,
+        "PK-02": 0.0
+      },
+      "machine_utilization_pct": {
+        "IM-01": 0.0,
+        "IM-02": 18.8,
+        "IM-03": 0.0,
+        "BM-01": 0.0,
+        "PK-01": 3.5,
+        "PK-02": 0.0
+      },
+      "horizon_hours": 72.0,
+      "co2e": null,
+      "co2e_status": "not computed: no documented grid emission factor configured",
+      "hourly_profile": [
+        {
+          "hour": 0,
+          "kwh": 13.5,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.918
+        },
+        {
+          "hour": 1,
+          "kwh": 18.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 1.224
+        },
+        {
+          "hour": 2,
+          "kwh": 41.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 2.788
+        },
+        {
+          "hour": 3,
+          "kwh": 41.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 2.788
+        },
+        {
+          "hour": 4,
+          "kwh": 41.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 2.788
+        },
+        {
+          "hour": 5,
+          "kwh": 41.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 2.788
+        },
+        {
+          "hour": 6,
+          "kwh": 41.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 2.788
+        },
+        {
+          "hour": 7,
+          "kwh": 41.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 4.018
+        },
+        {
+          "hour": 8,
+          "kwh": 41.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 4.018
+        },
+        {
+          "hour": 9,
+          "kwh": 41.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 4.018
+        },
+        {
+          "hour": 10,
+          "kwh": 41.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 4.018
+        },
+        {
+          "hour": 11,
+          "kwh": 41.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 4.018
+        },
+        {
+          "hour": 12,
+          "kwh": 41.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 4.018
+        },
+        {
+          "hour": 13,
+          "kwh": 30.75,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 3.0135
+        },
+        {
+          "hour": 14,
+          "kwh": 10.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.98
+        },
+        {
+          "hour": 15,
+          "kwh": 20.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 1.96
+        },
+        {
+          "hour": 16,
+          "kwh": 20.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 1.96
+        },
+        {
+          "hour": 17,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 18,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 19,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 20,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 21,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 22,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 23,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 24,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 25,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 26,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 27,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 28,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 29,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 30,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 31,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 32,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 33,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 34,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 35,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 36,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 37,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 38,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 39,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 40,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 41,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 42,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 43,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 44,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 45,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 46,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 47,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 48,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 49,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 50,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 51,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 52,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 53,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 54,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 55,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 56,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 57,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 58,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 59,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 60,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 61,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 62,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 63,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 64,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 65,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 66,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 67,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 68,
+          "kwh": 0.0,
+          "band": "PEAK",
+          "price": 0.142,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 69,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 70,
+          "kwh": 0.0,
+          "band": "SHOULDER",
+          "price": 0.098,
+          "cost_jod": 0.0
+        },
+        {
+          "hour": 71,
+          "kwh": 0.0,
+          "band": "OFF_PEAK",
+          "price": 0.068,
+          "cost_jod": 0.0
+        }
+      ]
+    },
+    "validation": {
+      "passed": true,
+      "checks": [
+        {
+          "id": "C1",
+          "name": "Every operation scheduled exactly once",
+          "passed": true,
+          "checked": 2,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C2",
+          "name": "Machine eligibility (routing exists, correct stage)",
+          "passed": true,
+          "checked": 2,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C3",
+          "name": "Release times and planning horizon",
+          "passed": true,
+          "checked": 2,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C4",
+          "name": "Delivery deadlines met",
+          "passed": true,
+          "checked": 1,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C5",
+          "name": "Forming -> finishing precedence incl. transfer lag",
+          "passed": true,
+          "checked": 1,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C6",
+          "name": "No overlapping jobs / changeovers on any machine",
+          "passed": true,
+          "checked": 2,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C7",
+          "name": "Maintenance windows and unstaffed periods respected",
+          "passed": true,
+          "checked": 28,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C8",
+          "name": "Material inventory and delivery timing",
+          "passed": true,
+          "checked": 5,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C9",
+          "name": "Order quantities fully produced through both stages",
+          "passed": true,
+          "checked": 1,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C10",
+          "name": "Process kWh independently recomputed from routing table",
+          "passed": true,
+          "checked": 1,
+          "violations": [],
+          "violation_count": 0
+        },
+        {
+          "id": "C11",
+          "name": "Solver objective reproduced from schedule",
+          "passed": true,
+          "checked": 1,
+          "violations": [],
+          "violation_count": 0,
+          "detail": {
+            "timing_terms": 229807,
+            "machine_terms": 292615,
+            "changeover_terms": 88265,
+            "total": 610687
+          }
+        },
+        {
+          "id": "C12",
+          "name": "Solver status claim consistent with bound",
+          "passed": true,
+          "checked": 1,
+          "violations": [],
+          "violation_count": 0,
+          "detail": {
+            "status": "OPTIMAL",
+            "consistent": true,
+            "note": "objective equals proven bound"
+          }
+        }
+      ],
+      "summary": "12/12 checks passed"
+    },
+    "solver": {
+      "engine": "Google OR-Tools CP-SAT",
+      "status": "OPTIMAL",
+      "has_solution": true,
+      "objective_value": 610687,
+      "best_bound": 610687,
+      "gap_pct": 0.0,
+      "wall_time_s": 0.005,
+      "build_time_s": 0.003,
+      "time_limit_s": 10.0,
+      "workers": 1,
+      "num_variables": 41,
+      "num_constraints": 90,
+      "num_conflicts": 0,
+      "num_branches": 0,
+      "hint_used": true,
+      "structural_issues": []
+    },
+    "explanation": {
+      "deterministic_text": "All figures are simulated on a synthetic demo dataset, not factory measurements. CP-SAT proved this plan OPTIMAL for the stated objective in 0.005 s. Electricity consumption does NOT fall: 563.2 kWh vs 563.2 kWh (+0.0 kWh). Electricity cost moves from 48.10 JOD to 48.10 JOD (+0.00 JOD): +0.00 JOD from energy volume and +0.00 JOD from tariff timing. Peak-period energy changes from 0.0 kWh to 0.0 kWh; material waste from 14.7 kg to 14.7 kg. 1 of 1 orders finish on time. Independent validation: 12/12 checks passed. CO2e is not reported because no documented grid emission factor is configured. Compared with the baseline, 1 operations changed machine or start time; 0 changed machine. These are observed changes, not proof of why each choice was made. The solver does not provide a causal reason for each machine or timing choice. Alternative checks hold all other operations fixed; they do not establish a unique reason for the solver's choice. For SO-101/FORM, using IM-01 at hour 2 fails: Forming -> finishing precedence incl. transfer lag. For SO-101/FIN, using PK-01 at hour 14.25 is feasible and ties the weighted objective (alternative minus chosen: +0). Checked 4 sampled alternatives; untested alternatives and coordinated rescheduling may differ.",
+      "text": "All figures are simulated on a synthetic demo dataset, not factory measurements. CP-SAT proved this plan OPTIMAL for the stated objective in 0.005 s. Electricity consumption does NOT fall: 563.2 kWh vs 563.2 kWh (+0.0 kWh). Electricity cost moves from 48.10 JOD to 48.10 JOD (+0.00 JOD): +0.00 JOD from energy volume and +0.00 JOD from tariff timing. Peak-period energy changes from 0.0 kWh to 0.0 kWh; material waste from 14.7 kg to 14.7 kg. 1 of 1 orders finish on time. Independent validation: 12/12 checks passed. CO2e is not reported because no documented grid emission factor is configured. Compared with the baseline, 1 operations changed machine or start time; 0 changed machine. These are observed changes, not proof of why each choice was made. The solver does not provide a causal reason for each machine or timing choice. Alternative checks hold all other operations fixed; they do not establish a unique reason for the solver's choice. For SO-101/FORM, using IM-01 at hour 2 fails: Forming -> finishing precedence incl. transfer lag. For SO-101/FIN, using PK-01 at hour 14.25 is feasible and ties the weighted objective (alternative minus chosen: +0). Checked 4 sampled alternatives; untested alternatives and coordinated rescheduling may differ.",
+      "source": "deterministic",
+      "model": null,
+      "llm_detail": "LLM disabled by configuration",
+      "comparison": {
+        "rows": [
+          {
+            "key": "total_kwh",
+            "label": "Electricity consumption",
+            "unit": "kWh",
+            "baseline": 563.25,
+            "optimized": 563.25,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "electricity_cost_jod",
+            "label": "Electricity cost",
+            "unit": "JOD",
+            "baseline": 48.104,
+            "optimized": 48.104,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "peak_kwh",
+            "label": "Peak-period energy",
+            "unit": "kWh",
+            "baseline": 0.0,
+            "optimized": 0.0,
+            "delta": 0.0,
+            "delta_pct": null
+          },
+          {
+            "key": "max_demand_kw",
+            "label": "Maximum 15-min demand",
+            "unit": "kW",
+            "baseline": 41.0,
+            "optimized": 41.0,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "waste_kg",
+            "label": "Material waste",
+            "unit": "kg",
+            "baseline": 14.65,
+            "optimized": 14.65,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "energy_intensity_kwh_per_kg",
+            "label": "Energy intensity",
+            "unit": "kWh/kg",
+            "baseline": 1.9694,
+            "optimized": 1.9694,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "energy_intensity_kwh_per_1000_units",
+            "label": "Energy intensity",
+            "unit": "kWh/1000 units",
+            "baseline": 5.1205,
+            "optimized": 5.1205,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "material_yield_pct",
+            "label": "Material yield",
+            "unit": "%",
+            "baseline": 95.127,
+            "optimized": 95.127,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "changeover_count",
+            "label": "Changeovers",
+            "unit": "count",
+            "baseline": 1,
+            "optimized": 1,
+            "delta": 0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "changeover_hours",
+            "label": "Changeover time",
+            "unit": "h",
+            "baseline": 1.75,
+            "optimized": 1.75,
+            "delta": 0.0,
+            "delta_pct": 0.0
+          },
+          {
+            "key": "makespan_hours",
+            "label": "Makespan",
+            "unit": "h",
+            "baseline": 16.75,
+            "optimized": 17.0,
+            "delta": 0.25,
+            "delta_pct": 1.49
+          }
+        ],
+        "kwh_decomposition": {
+          "process_kwh_delta": 0.0,
+          "changeover_kwh_delta": 0.0
+        },
+        "cost_decomposition": {
+          "from_energy_volume_jod": 0.0,
+          "from_tariff_timing_jod": 0.0,
+          "total_delta_jod": 0.0
+        },
+        "waste_decomposition": {
+          "scrap_kg_delta": 0.0,
+          "purge_kg_delta": 0.0
+        }
+      },
+      "changes": [
+        {
+          "op": "SO-101/FIN",
+          "baseline_machine": "PK-01",
+          "optimized_machine": "PK-01",
+          "baseline_start_h": 14.25,
+          "optimized_start_h": 14.5,
+          "machine_changed": false
+        }
+      ]
+    },
+    "created_at": "2026-12-10T21:03:07.988261"
+  }
+}

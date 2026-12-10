@@ -1,5 +1,123 @@
 {
   "$defs": {
+    "AvoidPeak": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "avoid_peak",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "AvoidPeak",
+      "type": "object"
+    },
+    "ConstraintCandidate": {
+      "properties": {
+        "constraint": {
+          "discriminator": {
+            "mapping": {
+              "avoid_peak": "#/$defs/AvoidPeak",
+              "exclude_machines": "#/$defs/ExcludeMachines",
+              "machine_unavailable": "#/$defs/MachineUnavailable",
+              "order_window": "#/$defs/OutputOrderWindow"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OutputOrderWindow"
+            },
+            {
+              "$ref": "#/$defs/MachineUnavailable"
+            },
+            {
+              "$ref": "#/$defs/ExcludeMachines"
+            },
+            {
+              "$ref": "#/$defs/AvoidPeak"
+            }
+          ],
+          "title": "Constraint"
+        },
+        "requires_confirmation": {
+          "default": true,
+          "title": "Requires Confirmation",
+          "type": "boolean"
+        },
+        "source_text": {
+          "title": "Source Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "constraint",
+        "source_text",
+        "requires_confirmation"
+      ],
+      "title": "ConstraintCandidate",
+      "type": "object"
+    },
+    "ExcludeMachines": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "exclude_machines",
+          "title": "Kind",
+          "type": "string"
+        },
+        "machine_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Machine Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "machine_ids"
+      ],
+      "title": "ExcludeMachines",
+      "type": "object"
+    },
+    "MachineUnavailable": {
+      "additionalProperties": false,
+      "properties": {
+        "end_hour": {
+          "exclusiveMinimum": 0,
+          "title": "End Hour",
+          "type": "number"
+        },
+        "kind": {
+          "const": "machine_unavailable",
+          "title": "Kind",
+          "type": "string"
+        },
+        "machine_id": {
+          "minLength": 1,
+          "title": "Machine Id",
+          "type": "string"
+        },
+        "start_hour": {
+          "minimum": 0,
+          "title": "Start Hour",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "machine_id",
+        "start_hour",
+        "end_hour"
+      ],
+      "title": "MachineUnavailable",
+      "type": "object"
+    },
     "MissionEvidence": {
       "description": "A candidate interpretation linked to the exact text that suggested it.",
       "properties": {
@@ -36,6 +154,55 @@
       ],
       "title": "MissionEvidence",
       "type": "object"
+    },
+    "OutputOrderWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "earliest_start_hour": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Earliest Start Hour"
+        },
+        "kind": {
+          "const": "order_window",
+          "title": "Kind",
+          "type": "string"
+        },
+        "latest_finish_hour": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Finish Hour"
+        },
+        "order_id": {
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "order_id",
+        "earliest_start_hour",
+        "latest_finish_hour"
+      ],
+      "title": "OutputOrderWindow",
+      "type": "object"
     }
   },
   "$id": "MissionDraft.schema.json",
@@ -46,6 +213,13 @@
         "type": "string"
       },
       "title": "Clarification Questions",
+      "type": "array"
+    },
+    "constraint_candidates": {
+      "items": {
+        "$ref": "#/$defs/ConstraintCandidate"
+      },
+      "title": "Constraint Candidates",
       "type": "array"
     },
     "evidence": {
@@ -112,6 +286,7 @@
     "quantity_units",
     "objectives",
     "evidence",
+    "constraint_candidates",
     "clarification_questions",
     "unsupported_details",
     "provider",

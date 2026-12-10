@@ -11,16 +11,15 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.db import AgentRun, Decision, Execution, Mission, Plan, SessionLocal, audit
+from app.config import settings
 from core.domain import FactoryDataset, MissionConfig
-from core.problem import build_problem
-from optimization.evaluator import evaluate
 
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 from .explanation_agent import compare
-from .validation_agent import validate_plan
+from .isolated import run_isolated
 
 
 class ApprovalError(Exception):
@@ -109,7 +108,10 @@ def decide(plan_id: str, action: str, reviewer: str, comment: str,
         name = "Human Approval Controller"
 
         def run(self_inner, _state):  # noqa: ANN001, N805
-            return _apply(self_inner, plan_id, action, reviewer, comment, modifications or [], ds, cfg)
+            try:
+                return _apply(self_inner, plan_id, action, reviewer, comment, modifications or [], ds, cfg)
+            except ApprovalError as exc:
+                return AgentOutcome(status=AgentStatus.FAILED, output={"http_code": exc.code}, summary=str(exc))
 
     runner = _Run(mission_id, _next_seq(mission_id))
     outcome = runner.execute(MissionState(mission_id=mission_id, dataset=ds, config=cfg))
@@ -153,6 +155,10 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
     if action in ("APPROVE", "REJECT"):
         def record() -> dict[str, Any]:
             with SessionLocal() as s:
+                changed = s.execute(update(Plan).where(Plan.id == plan_id, Plan.status == "PENDING_APPROVAL")
+                                    .values(status="APPROVED" if action == "APPROVE" else "REJECTED"))
+                if changed.rowcount != 1:
+                    raise ApprovalError("Plan changed during review; reload before deciding", 409)
                 plan = s.get(Plan, plan_id)
                 mission = s.get(Mission, plan.mission_id)
                 plan.status = "APPROVED" if action == "APPROVE" else "REJECTED"
@@ -179,9 +185,8 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
         parent_version = plan.version
         mission_id = plan.mission_id
         baseline = s.scalar(select(Plan).where(Plan.mission_id == mission_id, Plan.kind == "BASELINE"))
-        baseline_kpis = baseline.kpis if baseline else None
-    problem = build_problem(ds, cfg.scenario)
-    slot_min = problem.slot_minutes
+        baseline_kpis = baseline.kpis if baseline and baseline.validation.get("passed") else None
+    slot_min = ds.info.slot_minutes
 
     def apply_mods() -> dict[str, Any]:
         new = {k: tuple(v) for k, v in base_assign.items()}
@@ -203,11 +208,16 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
     except ValueError as exc:
         return AgentOutcome(status=AgentStatus.FAILED, output={"http_code": 422}, summary=str(exc))
     a = mod["assignment"]
-    sched, kpis = agent.tool("rederive_schedule_and_kpis", {}, lambda: evaluate(problem, a),
+    context = {"dataset": ds.model_dump(mode="json"), "config": cfg.model_dump(mode="json")}
+    sched, kpis = agent.tool("rederive_schedule_and_kpis", {},
+                             lambda: run_isolated("evaluate_assignment", {**context, "assignment": a},
+                                                  timeout_s=settings.agent_timeout_s),
                              lambda r: {k: r[1][k] for k in ("total_kwh", "electricity_cost_jod", "peak_kwh",
                                                              "waste_kg")})
     ev = {"assignment": a, "schedule": sched, "kpis": kpis}
-    val = agent.tool("revalidate_modified_plan", {}, lambda: validate_plan(problem, ev, None, cfg.weights),
+    val = agent.tool("revalidate_modified_plan", {},
+                     lambda: run_isolated("validate_assignment", {**context, "plan": ev},
+                                          timeout_s=settings.agent_timeout_s),
                      lambda r: {"passed": r["passed"], "summary": r["summary"],
                                 "failed": [c["name"] for c in r["checks"] if not c["passed"]]})
     ev["validation"] = val
@@ -222,6 +232,10 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
 
     def persist() -> dict[str, Any]:
         with SessionLocal() as s:
+            locked = s.execute(update(Plan).where(Plan.id == plan_id, Plan.status == g["plan_status"])
+                               .values(status=g["plan_status"]))
+            if locked.rowcount != 1:
+                raise ApprovalError("Plan changed during modification; reload before deciding", 409)
             parent = s.get(Plan, plan_id)
             mission = s.get(Mission, parent.mission_id)
             new_status = "PENDING_APPROVAL" if val["passed"] else "INVALID"
@@ -283,6 +297,10 @@ def execute(plan_id: str, actor: str) -> dict[str, Any]:
 
             def release() -> dict[str, Any]:
                 with SessionLocal() as s:
+                    changed = s.execute(update(Plan).where(Plan.id == plan_id, Plan.status == "APPROVED")
+                                        .values(status="EXECUTED"))
+                    if changed.rowcount != 1:
+                        raise ApprovalError("Plan is no longer approved for execution", 409)
                     p = s.get(Plan, plan_id)
                     m = s.get(Mission, p.mission_id)
                     base = s.scalar(select(Plan).where(Plan.mission_id == m.id, Plan.kind == "BASELINE"))
@@ -294,7 +312,7 @@ def execute(plan_id: str, actor: str) -> dict[str, Any]:
                                  "end": (t0 + timedelta(minutes=o["end"] * sm)).isoformat()}
                                 for o in sorted(p.schedule["operations"], key=lambda r: (r["start"], r["machine_id"]))]
                     impact = {"simulated": True, "plan_kpis": {k: v for k, v in p.kpis.items() if k != "hourly_profile"},
-                              "comparison": compare(base.kpis, p.kpis) if base else None,
+                              "comparison": compare(base.kpis, p.kpis) if base and base.validation.get("passed") else None,
                               "note": "Simulated release of an approved plan on synthetic data. Impact figures "
                                       "are model estimates, not metered savings."}
                     ex = Execution(plan_id=p.id, mission_id=m.id, released_by=actor, dispatch_list=dispatch,
@@ -307,7 +325,10 @@ def execute(plan_id: str, actor: str) -> dict[str, Any]:
                     s.commit()
                     return {"execution_id": ex.id, "dispatched_operations": len(dispatch),
                             "plan_status": "EXECUTED"}
-            res = self_inner.tool("release_dispatch_list_simulated", {"plan_id": plan_id}, release)
+            try:
+                res = self_inner.tool("release_dispatch_list_simulated", {"plan_id": plan_id}, release)
+            except ApprovalError as exc:
+                return AgentOutcome(status=AgentStatus.FAILED, output={"http_code": exc.code}, summary=str(exc))
             return AgentOutcome(status=AgentStatus.COMPLETED, output=res,
                                 summary=f"Approved plan released for (simulated) execution: "
                                         f"{res['dispatched_operations']} operations dispatched.")

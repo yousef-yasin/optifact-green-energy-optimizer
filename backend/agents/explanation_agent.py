@@ -5,6 +5,7 @@ from typing import Any
 
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 from .llm import phrase_with_llm
+from .decision_evidence import decision_evidence, evidence_narrative
 
 METRICS = [
     ("total_kwh", "Electricity consumption", "kWh"),
@@ -154,6 +155,12 @@ class ExplanationAgent(Agent):
                      f"{sum(x['machine_changed'] for x in moves)} changed machine. These are observed changes, "
                      "not proof of why each choice was made. The solver does not provide a causal reason for "
                      "each machine or timing choice.")
+        if state.problem is not None and state.optimized.get("assignment"):
+            evidence = self.tool("check_decision_alternatives", {"max_candidates": 24, "budget_s": 5},
+                                 lambda: decision_evidence(state.problem, state.optimized["assignment"],
+                                     state.config.weights, state.baseline_eval.get("assignment") if state.baseline_eval else None))
+            state.facts["decision_evidence"] = evidence
+            text += " " + evidence_narrative(evidence)
         facts = {"comparison": cmp, "solver": {k: v for k, v in state.solver.items() if k != "assignment"},
                  "kpis": state.optimized["kpis"] if state.optimized else None, "text_numbers": text}
         llm = self.tool("llm_phrase_with_numeric_grounding", {"enabled_by_config": True},

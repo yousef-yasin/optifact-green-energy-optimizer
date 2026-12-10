@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from agents import approval_controller
 from agents.llm import llm_status
-from agents.mission_contract import MissionCompatibility, ReviewedMission, validate_mission
+from agents.mission_contract import MissionCompatibility, ReviewedMission, mission_snapshot, validate_mission
 from agents.mission_interpreter import MissionDraft, MissionText, interpret_mission
 from agents.orchestrator import AGENT_NAMES, AGENT_ROLES, run_mission, start_mission_async
 from core.dataset_io import load_dataset
@@ -218,7 +218,7 @@ def overview(s: Session = Depends(get_session)) -> dict[str, Any]:
 @app.post("/api/missions/interpret", response_model=MissionDraft, responses=E422)
 def interpret_mission_text(body: MissionText) -> MissionDraft:
     """Return an untrusted draft for human clarification; never run a mission."""
-    return interpret_mission(body.request)
+    return interpret_mission(body.request, use_llm=body.use_llm)
 
 
 @app.post("/api/missions/review", response_model=MissionCompatibility, responses={**E404, **E422})
@@ -230,10 +230,17 @@ def review_mission(body: ReviewedMission, s: Session = Depends(get_session)) -> 
 @app.post("/api/missions/reviewed", status_code=201, response_model=sc.Mission,
           responses={**E404, **E409, **E422_RULE})
 def create_reviewed_mission(body: ReviewedMission, s: Session = Depends(get_session)) -> dict[str, Any]:
-    reviewed = validate_mission(body, _dataset(s, body.dataset_id))
+    dataset = _dataset(s, body.dataset_id)
+    reviewed = validate_mission(body, dataset)
     if not reviewed.compatible:
         raise HTTPException(422, "; ".join(reviewed.issues))
-    return create_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=body.dataset_id,
+    snapshot_id = new_id("DS")
+    snapshot = mission_snapshot(body, dataset, snapshot_id)
+    s.add(DatasetRow(id=snapshot_id, name=f"{dataset.info.name} (mission snapshot)",
+                     is_synthetic=dataset.info.is_synthetic, source=f"Mission snapshot of {body.dataset_id}",
+                     payload=snapshot.model_dump(mode="json")))
+    s.flush()
+    return create_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=snapshot_id,
                                         created_by=body.created_by, run_async=body.run_async), s)
 
 

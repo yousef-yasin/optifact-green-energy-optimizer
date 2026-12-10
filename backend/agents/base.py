@@ -88,8 +88,22 @@ class Agent:
 
     # ------------------------------------------------------------ tool calls
     def tool(self, tool_name: str, args: dict[str, Any], fn: Callable[[], Any],
-             summarise: Callable[[Any], Any] | None = None) -> Any:
-        """Execute a deterministic tool and persist the call (arguments, result, timing)."""
+             summarise: Callable[[Any], Any] | None = None, *,
+             retries: int = 0, retry_on: tuple[type[Exception], ...] = ()) -> Any:
+        """Execute and trace each attempt. Retries require an explicitly safe, idempotent tool."""
+        if retries < 0 or retries > 3 or (retries and not retry_on):
+            raise ValueError("retries must be 0..3 and require explicit retryable exception types")
+        for attempt in range(retries + 1):
+            try:
+                return self._tool_once(tool_name, args, fn, summarise)
+            except retry_on:
+                if attempt == retries:
+                    raise
+        raise RuntimeError("unreachable")
+
+    def _tool_once(self, tool_name: str, args: dict[str, Any], fn: Callable[[], Any],
+                   summarise: Callable[[Any], Any] | None = None) -> Any:
+        """Execute a single attempt and persist its result, timing, or error."""
         TOOL_REGISTRY.register(self.name, tool_name)
         self._tool_seq += 1
         t0 = time.perf_counter()

@@ -80,6 +80,7 @@
       "type": "string"
     },
     "horizon_hours": {
+      "description": "Hours from dataset horizon start; cannot exceed source horizon.",
       "exclusiveMinimum": 0,
       "title": "Horizon Hours",
       "type": "integer"
@@ -91,6 +92,7 @@
       "type": "string"
     },
     "order_ids": {
+      "description": "Existing order IDs from the selected source dataset.",
       "items": {
         "type": "string"
       },

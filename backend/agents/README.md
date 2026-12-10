@@ -39,12 +39,23 @@ Run the complete suite with `backend\.venv\Scripts\python.exe -m pytest`.
 questions; keyword matching identifies mentioned topics and explicit language
 cues with their source text, not verified intent or priority. All extracted
 evidence requires human confirmation. Relative dates are never resolved without
-an explicit date, time, and timezone. `POST /api/missions/review` checks an
+an explicit date, time, and timezone. Set `use_llm` to true to request optional
+local Ollama candidate extraction. Only nonempty exact quotations from the
+request are accepted; the classification can still be wrong and requires
+human confirmation. Mission extraction has a separate configurable timeout,
+`OPTIFACT_MISSION_LLM_TIMEOUT_S` (default 180 seconds), because model loading
+can be slow. A failed or disabled model falls back to the deterministic
+draft. Neither method submits a mission or assigns solver weights.
+`POST /api/missions/review` checks an
 explicit `ReviewedMission` against the selected dataset and returns a solver
 configuration only if it can be represented without losing requirements.
 `POST /api/missions/reviewed` checks again and runs that configuration. The
-current solver supports the dataset's complete set of orders and its fixed
-horizon; subsets and custom horizons are rejected, not silently ignored.
+reviewed flow supports selecting existing orders and shortening the horizon up
+to the source dataset's horizon. It stores a separate, mission-specific
+dataset snapshot, which the solver, modification validator and execution use.
+The response's dataset ID refers to this snapshot; its `source` identifies the
+original dataset. The source dataset is not changed. Longer horizons and
+unknown orders are rejected, not silently ignored.
 Weights are explicit integers from 0 to 10. The existing scenario controls
 demand multiplier, deadline shift and material constraint enforcement. Other
 constraints or preferences are not accepted by this contract. Both endpoints
@@ -53,7 +64,18 @@ use the generated schemas in `contracts/`.
 The orchestrator uses a fixed pipeline and an agent registry. The in-process
 tool registry inventories tools as they are invoked; durable call history is
 stored separately. On restart, interrupted missions and running agent records
-are marked failed and audited rather than replayed. Ollama retries transient
-network errors once; the solver and Ollama have their own time limits. General
-agent-level timeouts and retries remain outstanding. A thread timeout alone
-cannot safely stop work that might still write to the database.
+are marked failed and audited rather than replayed. Tools can opt in to bounded
+retries for explicitly specified transient exception types; each attempt is
+traced, and callers must ensure the tool is idempotent. Side-effecting tools
+are never retried automatically. Ollama retries transient network errors once;
+the solver and Ollama have their own time limits. The seven pre-approval
+agents run in separate processes, with a configurable hard limit
+`OPTIFACT_AGENT_TIMEOUT_S` (default 300 seconds). On timeout the worker is
+terminated, its trace is closed as failed, and the mission is not advanced.
+For SQLite this requires a file-backed database; relative paths are resolved
+against the parent process before the worker starts. In-memory SQLite cannot
+be shared with worker processes and is rejected explicitly.
+Schema inspection additionally has a 30-second subprocess timeout. The
+approval controller still runs transactionally in process and is not subject
+to the general worker timeout: terminating it mid-commit could leave an
+ambiguous approval state. Its operations are not automatically retried.

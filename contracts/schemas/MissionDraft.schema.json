@@ -6,6 +6,7 @@
         "kind": {
           "enum": [
             "objective",
+            "priority",
             "mandatory_constraint",
             "preference",
             "time_reference"
@@ -67,6 +68,20 @@
       "title": "Objectives",
       "type": "array"
     },
+    "provider": {
+      "default": "deterministic",
+      "enum": [
+        "deterministic",
+        "ollama"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "provider_detail": {
+      "default": "Rule-based candidate extraction; review required.",
+      "title": "Provider Detail",
+      "type": "string"
+    },
     "quantity_units": {
       "anyOf": [
         {
@@ -98,7 +113,9 @@
     "objectives",
     "evidence",
     "clarification_questions",
-    "unsupported_details"
+    "unsupported_details",
+    "provider",
+    "provider_detail"
   ],
   "title": "MissionDraft",
   "type": "object",

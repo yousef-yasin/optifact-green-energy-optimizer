@@ -7,6 +7,11 @@
       "minLength": 1,
       "title": "Request",
       "type": "string"
+    },
+    "use_llm": {
+      "default": false,
+      "title": "Use Llm",
+      "type": "boolean"
     }
   },
   "required": [

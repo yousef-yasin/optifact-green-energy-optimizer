@@ -4,10 +4,14 @@ from __future__ import annotations
 import threading
 import traceback
 
-from app.db import DatasetRow, Mission, SessionLocal, audit
+from sqlalchemy import select
+
+from app.config import settings
+from app.db import AgentRun, DatasetRow, Mission, SessionLocal, audit, utcnow
 from core.domain import FactoryDataset, MissionConfig
 
 from .approval_controller import ApprovalControllerAgent
+from .agent_process import run_agent
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 from .data_quality import DataQualityAgent, inspect_payload
 from .energy_intelligence import EnergyIntelligenceAgent
@@ -39,6 +43,21 @@ def _set(mission_id: str, **fields) -> None:  # noqa: ANN003
         m = s.get(Mission, mission_id)
         for k, v in fields.items():
             setattr(m, k, v)
+        s.commit()
+
+
+def _close_interrupted_agent(mission_id: str, seq: int, name: str, reason: str) -> None:
+    """The worker has exited; no further tool writes can occur from that worker."""
+    with SessionLocal() as s:
+        run = s.scalar(select(AgentRun).where(AgentRun.mission_id == mission_id, AgentRun.seq == seq)
+                       .order_by(AgentRun.id.desc()))
+        if run is None:
+            run = AgentRun(mission_id=mission_id, seq=seq, agent=name, status=AgentStatus.FAILED)
+            s.add(run)
+        run.status, run.error, run.summary = AgentStatus.FAILED, reason, reason
+        run.finished_at = utcnow()
+        if run.started_at:
+            run.duration_ms = max(0, int((run.finished_at - run.started_at).total_seconds() * 1000))
         s.commit()
 
 
@@ -82,7 +101,16 @@ def run_mission(mission_id: str) -> str:
                 continue
             seq += 1
             _set(mission_id, current_agent=cls.name)
-            outcome = cls(mission_id, seq).execute(state)
+            if cls is ApprovalControllerAgent:
+                # This stage commits plans; do not terminate it mid-transaction.
+                outcome = cls(mission_id, seq).execute(state)
+            else:
+                try:
+                    outcome, state = run_agent(cls.name, mission_id, seq, state, settings.agent_timeout_s)
+                except (TimeoutError, RuntimeError) as exc:
+                    _close_interrupted_agent(mission_id, seq, cls.name, str(exc))
+                    _finish(mission_id, "FAILED", str(exc))
+                    return "FAILED"
             if outcome.status == AgentStatus.FAILED:
                 _finish(mission_id, "FAILED", f"{cls.name}: {outcome.summary}")
                 return "FAILED"

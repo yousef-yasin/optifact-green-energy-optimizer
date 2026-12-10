@@ -19,8 +19,8 @@ class ReviewedMission(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=200)
     dataset_id: str = Field(min_length=1)
-    order_ids: list[str] = Field(min_length=1)
-    horizon_hours: int = Field(gt=0)
+    order_ids: list[str] = Field(min_length=1, description="Existing order IDs from the selected source dataset.")
+    horizon_hours: int = Field(gt=0, description="Hours from dataset horizon start; cannot exceed source horizon.")
     weights: ReviewedWeights
     scenario: ReviewedScenario = Field(default_factory=ReviewedScenario)
     time_limit_s: float = Field(default=30, ge=1, le=600)
@@ -65,12 +65,23 @@ def validate_mission(mission: ReviewedMission, dataset: FactoryDataset) -> Missi
     unknown = sorted(selected - available)
     if unknown:
         issues.append("Unknown order IDs: " + ", ".join(unknown))
-    if selected != available:
-        issues.append("The current solver requires all dataset orders; order subsets are not supported.")
-    if mission.horizon_hours != dataset.info.horizon_hours:
-        issues.append("The current solver uses the dataset planning horizon; custom horizons are not supported.")
+    if mission.horizon_hours > dataset.info.horizon_hours:
+        issues.append("The planning horizon cannot exceed the available dataset horizon.")
     config = None if issues else MissionConfig(name=mission.name, weights=mission.weights,
                                                 scenario=mission.scenario, time_limit_s=mission.time_limit_s,
                                                 workers=mission.workers)
     return MissionCompatibility(compatible=not issues, issues=issues,
                                 config=config.model_dump() if config is not None else None)
+
+
+def mission_snapshot(mission: ReviewedMission, dataset: FactoryDataset, snapshot_id: str) -> FactoryDataset:
+    """Freeze the selected scope so solving, revalidation and execution use identical data."""
+    result = validate_mission(mission, dataset)
+    if not result.compatible:
+        raise ValueError("; ".join(result.issues))
+    snapshot = dataset.model_copy(deep=True)
+    snapshot.info.id = snapshot_id
+    snapshot.info.horizon_hours = mission.horizon_hours
+    selected = set(mission.order_ids)
+    snapshot.orders = [order for order in snapshot.orders if order.id in selected]
+    return snapshot

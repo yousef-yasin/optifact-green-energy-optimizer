@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agents.llm import grounded
+from agents import orchestrator
 from app.main import app
 
 
@@ -109,3 +110,16 @@ def test_llm_grounding_rejects_invented_numbers():
     assert grounded("Consumption is 8958.8 kWh and cost 794.27 JOD.", facts)[0]
     ok, bad = grounded("We saved 23 percent and 1500 kWh.", facts)
     assert not ok and 1500.0 in bad
+
+
+def test_agent_timeout_fails_mission_and_closes_trace(client, monkeypatch):
+    monkeypatch.setattr(orchestrator.settings, "agent_timeout_s", 0.001)
+    response = client.post("/api/missions", json={"name": "timeout", "run_async": False})
+    assert response.status_code == 201
+    mission = response.json()
+    assert mission["status"] == "FAILED"
+    assert "terminated" in mission["error"]
+    trace = client.get(f"/api/missions/{mission['id']}/trace").json()
+    assert trace["runs"][0]["status"] == "FAILED"
+    assert trace["runs"][0]["agent"] == "Factory Intelligence Agent"
+    assert not client.get(f"/api/missions/{mission['id']}").json()["plans"]

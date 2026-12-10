@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from agents.llm import grounded
 from agents import llm
 import httpx
+import pytest
 from agents.factory_intelligence import capacity_load
 from agents.data_quality import DataQualityAgent, inspect_payload, material_sufficiency, referential_integrity
 from agents.explanation_agent import compare, infeasible_narrative, narrative, METRICS, ExplanationAgent
@@ -20,11 +21,15 @@ from optimization.baseline import edd_baseline
 from optimization.evaluator import evaluate
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from app.db import AgentRun, AuditLog, Base, DatasetRow, Mission, utcnow
+from app.db import AgentRun, AuditLog, Base, DatasetRow, Mission, ToolCall, utcnow
 from app.main import recover_interrupted
 from agents import orchestrator
 from agents import base as agent_base
-from agents.base import AgentOutcome, AgentStatus, MissionState, ToolRegistry
+from agents.base import Agent, AgentOutcome, AgentStatus, MissionState, ToolRegistry
+from agents.isolated import run_isolated
+from agents import agent_process
+import pickle
+import os
 
 
 def test_grounding_rejects_unverified_small_numbers_and_sign_changes():
@@ -178,6 +183,83 @@ def test_tool_registry_records_unique_names_per_agent():
     registry.register("agent", "tool")
     registry.register("agent", "tool")
     assert registry.snapshot() == {"agent": ["tool"]}
+
+
+def test_retry_only_explicit_transient_error_and_trace_every_attempt(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'retry.db').as_posix()}")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(agent_base, "SessionLocal", sessions)
+    with sessions() as session:
+        session.add(DatasetRow(id="ds", name="test", is_synthetic=True, source="test", payload={}))
+        session.add(Mission(id="m", dataset_id="ds", name="test", status="RUNNING", config={}, created_by="test"))
+        session.commit()
+    attempts = []
+    class Transient(Exception):
+        pass
+    class RetryAgent(Agent):
+        name = "retry test"
+        def run(self, state):
+            def read_only():
+                attempts.append(1)
+                if len(attempts) == 1:
+                    raise Transient("try again")
+                return {"value": 1}
+            result = self.tool("read", {}, read_only, retries=1, retry_on=(Transient,))
+            return AgentOutcome(status=AgentStatus.COMPLETED, summary="done", output=result)
+    assert RetryAgent("m", 1).execute(MissionState("m", None, None)).status == AgentStatus.COMPLETED
+    with sessions() as session:
+        calls = session.query(ToolCall).order_by(ToolCall.seq).all()
+        assert [(c.seq, c.status) for c in calls] == [(1, "ERROR"), (2, "OK")]
+
+
+def test_default_tool_failure_is_not_retried(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'no_retry.db').as_posix()}")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(agent_base, "SessionLocal", sessions)
+    with sessions() as session:
+        session.add(DatasetRow(id="ds", name="test", is_synthetic=True, source="test", payload={}))
+        session.add(Mission(id="m", dataset_id="ds", name="test", status="RUNNING", config={}, created_by="test"))
+        session.commit()
+    attempts = []
+    class FailingAgent(Agent):
+        name = "failure test"
+        def run(self, state):
+            def mutation():
+                attempts.append(1)
+                raise RuntimeError("failure")
+            self.tool("mutation", {}, mutation)
+    assert FailingAgent("m", 1).execute(MissionState("m", None, None)).status == AgentStatus.FAILED
+    assert len(attempts) == 1
+    with sessions() as session:
+        assert session.query(ToolCall).count() == 1
+
+
+def test_isolated_schema_inspection_and_timeout():
+    report = run_isolated("inspect_record_schemas", {})
+    assert "info" in report["missing_fields"]
+    with pytest.raises(TimeoutError, match="terminated"):
+        run_isolated("inspect_record_schemas", {}, timeout_s=0.001)
+    with pytest.raises(RuntimeError, match="not registered"):
+        run_isolated("unknown", {})
+
+
+def test_agent_worker_resolves_relative_database_before_changing_directory(monkeypatch):
+    monkeypatch.setattr(agent_process.settings, "database_url", "sqlite:///backend/test.db")
+    captured = {}
+    class Result:
+        stdout = pickle.dumps(("ok", "state"))
+    def fake_run(*args, **kwargs):
+        captured.update(kwargs)
+        return Result()
+    monkeypatch.setattr(agent_process.subprocess, "run", fake_run)
+    assert agent_process.run_agent("agent", "m", 1, None, 1) == ("ok", "state")
+    expected = os.path.abspath("backend/test.db").replace("\\", "/")
+    assert expected in captured["env"]["OPTIFACT_DATABASE_URL"].replace("\\", "/")
+    monkeypatch.setattr(agent_process.settings, "database_url", "sqlite:///:memory:")
+    with pytest.raises(RuntimeError, match="file-backed"):
+        agent_process.run_agent("agent", "m", 1, None, 1)
 
 
 def test_restart_closes_running_agent_and_audits_once(tmp_path):

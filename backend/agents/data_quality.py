@@ -9,6 +9,7 @@ from core.domain import (Changeover, Downtime, FactoryDataset, FactoryInfo, Mach
                          MaterialDelivery, Order, Product, Routing, TariffPeriod)
 
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
+from .isolated import run_isolated
 
 
 RECORD_MODELS = {"machines": Machine, "products": Product, "routings": Routing, "orders": Order,
@@ -215,7 +216,8 @@ class DataQualityAgent(Agent):
     def run(self, state: MissionState) -> AgentOutcome:
         ds: FactoryDataset = state.dataset
         sc = state.config.scenario
-        records = self.tool("inspect_record_schemas", {}, lambda: inspect_payload(ds.model_dump(mode="json")))
+        records = self.tool("inspect_record_schemas", {"timeout_s": 30},
+                            lambda: run_isolated("inspect_record_schemas", ds.model_dump(mode="json"), 30))
         issues: list[dict[str, Any]] = []
         issues += self.tool("check_referential_integrity", {}, lambda: referential_integrity(ds),
                             lambda r: {"issues": r})

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b"
     llm_timeout_s: float = 60.0
+    mission_llm_timeout_s: float = Field(default=180.0, gt=0)
+    agent_timeout_s: float = Field(default=300.0, gt=0)
     default_time_limit_s: float = 30.0
     solver_workers: int = 8
 

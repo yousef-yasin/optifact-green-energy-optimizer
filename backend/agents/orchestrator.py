@@ -4,12 +4,16 @@ from __future__ import annotations
 import threading
 import traceback
 
-from app.db import DatasetRow, Mission, SessionLocal, audit
+from sqlalchemy import select
+
+from app.config import settings
+from app.db import AgentRun, DatasetRow, Mission, SessionLocal, audit, utcnow
 from core.domain import FactoryDataset, MissionConfig
 
 from .approval_controller import ApprovalControllerAgent
-from .base import AgentStatus, MissionState
-from .data_quality import DataQualityAgent
+from .agent_process import run_agent
+from .base import Agent, AgentOutcome, AgentStatus, MissionState
+from .data_quality import DataQualityAgent, inspect_payload
 from .energy_intelligence import EnergyIntelligenceAgent
 from .explanation_agent import ExplanationAgent
 from .factory_intelligence import FactoryIntelligenceAgent
@@ -23,6 +27,15 @@ PIPELINE = [
 ]
 AGENT_NAMES = [a.name for a in PIPELINE]
 AGENT_ROLES = {a.name: a.role for a in PIPELINE}
+AGENT_REGISTRY = {a.name: a for a in PIPELINE}
+
+
+def _finish(mission_id: str, status: str, error: str | None = None) -> None:
+    with SessionLocal() as s:
+        mission = s.get(Mission, mission_id)
+        mission.status, mission.error, mission.current_agent = status, error, None
+        audit(s, "system", "MISSION_FINISHED", "mission", mission_id, {"status": status})
+        s.commit()
 
 
 def _set(mission_id: str, **fields) -> None:  # noqa: ANN003
@@ -33,18 +46,54 @@ def _set(mission_id: str, **fields) -> None:  # noqa: ANN003
         s.commit()
 
 
+def _close_interrupted_agent(mission_id: str, seq: int, name: str, reason: str) -> None:
+    """The worker has exited; no further tool writes can occur from that worker."""
+    with SessionLocal() as s:
+        run = s.scalar(select(AgentRun).where(AgentRun.mission_id == mission_id, AgentRun.seq == seq)
+                       .order_by(AgentRun.id.desc()))
+        if run is None:
+            run = AgentRun(mission_id=mission_id, seq=seq, agent=name, status=AgentStatus.FAILED)
+            s.add(run)
+        run.status, run.error, run.summary = AgentStatus.FAILED, reason, reason
+        run.finished_at = utcnow()
+        if run.started_at:
+            run.duration_ms = max(0, int((run.finished_at - run.started_at).total_seconds() * 1000))
+        s.commit()
+
+
 def run_mission(mission_id: str) -> str:
     """Run synchronously; returns the final mission status."""
-    with SessionLocal() as s:
-        m = s.get(Mission, mission_id)
-        ds = FactoryDataset.model_validate(s.get(DatasetRow, m.dataset_id).payload)
-        cfg = MissionConfig.model_validate(m.config)
-        m.status = "RUNNING"
-        audit(s, m.created_by, "MISSION_STARTED", "mission", m.id, {"config": m.config})
-        s.commit()
-    state = MissionState(mission_id=mission_id, dataset=ds, config=cfg)
-    final = "FAILED"
     try:
+        with SessionLocal() as s:
+            m = s.get(Mission, mission_id)
+            if m is None:
+                raise ValueError(f"mission {mission_id} not found")
+            m.status = "RUNNING"
+            audit(s, m.created_by, "MISSION_STARTED", "mission", m.id, {"config": m.config})
+            s.commit()
+            dataset = s.get(DatasetRow, m.dataset_id)
+            if dataset is None:
+                raise ValueError(f"dataset {m.dataset_id} not found")
+            raw_payload = dataset.payload
+            report = inspect_payload(raw_payload)
+            if report["invalid_records"]:
+                class _SchemaPreflight(Agent):
+                    name = DataQualityAgent.name
+
+                    def run(self, state: MissionState) -> AgentOutcome:
+                        records = self.tool("inspect_record_schemas", {}, lambda: inspect_payload(state.dataset))
+                        return AgentOutcome(status=AgentStatus.BLOCKED,
+                                            summary="Invalid factory records; optimization blocked.",
+                                            output={"records": records, "quality_score": None,
+                                                    "score_note": "Not scored: dataset failed schema validation."})
+
+                _SchemaPreflight(mission_id, 1).execute(MissionState(mission_id, raw_payload, None))
+                _finish(mission_id, "BLOCKED", "Invalid factory records; see data quality trace.")
+                return "BLOCKED"
+            ds = FactoryDataset.model_validate(raw_payload)
+            cfg = MissionConfig.model_validate(m.config)
+        state = MissionState(mission_id=mission_id, dataset=ds, config=cfg)
+        final = "FAILED"
         seq = 0
         skip_to_explain = False
         for cls in PIPELINE:
@@ -52,13 +101,22 @@ def run_mission(mission_id: str) -> str:
                 continue
             seq += 1
             _set(mission_id, current_agent=cls.name)
-            outcome = cls(mission_id, seq).execute(state)
+            if cls is ApprovalControllerAgent:
+                # This stage commits plans; do not terminate it mid-transaction.
+                outcome = cls(mission_id, seq).execute(state)
+            else:
+                try:
+                    outcome, state = run_agent(cls.name, mission_id, seq, state, settings.agent_timeout_s)
+                except (TimeoutError, RuntimeError) as exc:
+                    _close_interrupted_agent(mission_id, seq, cls.name, str(exc))
+                    _finish(mission_id, "FAILED", str(exc))
+                    return "FAILED"
             if outcome.status == AgentStatus.FAILED:
-                _set(mission_id, status="FAILED", error=f"{cls.name}: {outcome.summary}", current_agent=None)
+                _finish(mission_id, "FAILED", f"{cls.name}: {outcome.summary}")
                 return "FAILED"
             if outcome.status == AgentStatus.BLOCKED:
                 if cls is DataQualityAgent:
-                    _set(mission_id, status="BLOCKED", error=outcome.summary, current_agent=None)
+                    _finish(mission_id, "BLOCKED", outcome.summary)
                     return "BLOCKED"
                 if cls is OptimizationAgent:
                     final = "INFEASIBLE" if state.solver["status"] == "INFEASIBLE" else "NO_SOLUTION"
@@ -66,17 +124,22 @@ def run_mission(mission_id: str) -> str:
                 elif cls is ValidationAgent:
                     final = "BLOCKED"
                     skip_to_explain = True
+                elif cls is ApprovalControllerAgent and not skip_to_explain:
+                    _finish(mission_id, "BLOCKED", outcome.summary)
+                    return "BLOCKED"
         if not skip_to_explain:
             final = "AWAITING_APPROVAL"
-        _set(mission_id, status=final, current_agent=None,
-             error=None if final == "AWAITING_APPROVAL" else _set_error(state, final))
-        with SessionLocal() as s:
-            audit(s, "system", "MISSION_FINISHED", "mission", mission_id, {"status": final})
-            s.commit()
+        _finish(mission_id, final, None if final == "AWAITING_APPROVAL" else _set_error(state, final))
         return final
     except Exception as exc:  # noqa: BLE001
-        _set(mission_id, status="FAILED", current_agent=None,
-             error=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-2000:]}")
+        with SessionLocal() as s:
+            m = s.get(Mission, mission_id)
+            if m is not None:
+                m.status = "FAILED"
+                m.current_agent = None
+                m.error = f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-2000:]}"
+                audit(s, "system", "MISSION_FINISHED", "mission", mission_id, {"status": "FAILED"})
+                s.commit()
         return "FAILED"
 
 

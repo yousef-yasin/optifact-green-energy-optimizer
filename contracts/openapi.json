@@ -2298,6 +2298,38 @@
         "title": "Mission",
         "type": "object"
       },
+      "MissionCompatibility": {
+        "properties": {
+          "compatible": {
+            "title": "Compatible",
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputMissionConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compatible",
+          "issues",
+          "config"
+        ],
+        "title": "MissionCompatibility",
+        "type": "object"
+      },
       "MissionCreate": {
         "description": "Body of POST /api/missions: a mission configuration plus run options.",
         "properties": {
@@ -2506,6 +2538,143 @@
           "baseline_plan_id"
         ],
         "title": "MissionDetail",
+        "type": "object"
+      },
+      "MissionDraft": {
+        "properties": {
+          "clarification_questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Clarification Questions",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/MissionEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "objectives": {
+            "items": {
+              "enum": [
+                "energy",
+                "cost",
+                "waste",
+                "peak"
+              ],
+              "type": "string"
+            },
+            "title": "Objectives",
+            "type": "array"
+          },
+          "provider": {
+            "default": "deterministic",
+            "enum": [
+              "deterministic",
+              "ollama"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_detail": {
+            "default": "Rule-based candidate extraction; review required.",
+            "title": "Provider Detail",
+            "type": "string"
+          },
+          "quantity_units": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Units"
+          },
+          "request": {
+            "title": "Request",
+            "type": "string"
+          },
+          "unsupported_details": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported Details",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request",
+          "quantity_units",
+          "objectives",
+          "evidence",
+          "clarification_questions",
+          "unsupported_details",
+          "provider",
+          "provider_detail"
+        ],
+        "title": "MissionDraft",
+        "type": "object"
+      },
+      "MissionEvidence": {
+        "description": "A candidate interpretation linked to the exact text that suggested it.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "objective",
+              "priority",
+              "mandatory_constraint",
+              "preference",
+              "time_reference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "default": true,
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "source_text": {
+            "title": "Source Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "source_text",
+          "requires_confirmation"
+        ],
+        "title": "MissionEvidence",
+        "type": "object"
+      },
+      "MissionText": {
+        "properties": {
+          "request": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Request",
+            "type": "string"
+          },
+          "use_llm": {
+            "default": false,
+            "title": "Use Llm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "title": "MissionText",
         "type": "object"
       },
       "MissionTrace": {
@@ -2853,6 +3022,114 @@
           "priority"
         ],
         "title": "Order",
+        "type": "object"
+      },
+      "OutputMissionConfig": {
+        "properties": {
+          "name": {
+            "default": "Green optimization mission",
+            "title": "Name",
+            "type": "string"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/OutputScenario"
+          },
+          "time_limit_s": {
+            "default": 30.0,
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Time Limit S",
+            "type": "number"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/OutputWeights"
+          },
+          "workers": {
+            "default": 8,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "weights",
+          "scenario",
+          "time_limit_s",
+          "workers"
+        ],
+        "title": "OutputMissionConfig",
+        "type": "object"
+      },
+      "OutputScenario": {
+        "properties": {
+          "deadline_shift_hours": {
+            "default": 0.0,
+            "maximum": 48.0,
+            "minimum": -48.0,
+            "title": "Deadline Shift Hours",
+            "type": "number"
+          },
+          "demand_multiplier": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 3.0,
+            "title": "Demand Multiplier",
+            "type": "number"
+          },
+          "enforce_material_constraints": {
+            "default": true,
+            "title": "Enforce Material Constraints",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "demand_multiplier",
+          "deadline_shift_hours",
+          "enforce_material_constraints"
+        ],
+        "title": "OutputScenario",
+        "type": "object"
+      },
+      "OutputWeights": {
+        "properties": {
+          "cost": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Cost",
+            "type": "integer"
+          },
+          "energy": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Energy",
+            "type": "integer"
+          },
+          "peak": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Peak",
+            "type": "integer"
+          },
+          "waste": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Waste",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost",
+          "energy",
+          "waste",
+          "peak"
+        ],
+        "title": "OutputWeights",
         "type": "object"
       },
       "Overview": {
@@ -3508,6 +3785,140 @@
           "detail"
         ],
         "title": "RequestValidationErrorResponse",
+        "type": "object"
+      },
+      "ReviewedMission": {
+        "additionalProperties": false,
+        "description": "Explicit choices supplied by a planner, not inferred by an LLM.",
+        "properties": {
+          "created_by": {
+            "default": "planner",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Created By",
+            "type": "string"
+          },
+          "dataset_id": {
+            "minLength": 1,
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "horizon_hours": {
+            "description": "Hours from dataset horizon start; cannot exceed source horizon.",
+            "exclusiveMinimum": 0.0,
+            "title": "Horizon Hours",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "order_ids": {
+            "description": "Existing order IDs from the selected source dataset.",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "run_async": {
+            "default": true,
+            "title": "Run Async",
+            "type": "boolean"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ReviewedScenario"
+          },
+          "time_limit_s": {
+            "default": 30,
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Time Limit S",
+            "type": "number"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/ReviewedWeights"
+          },
+          "workers": {
+            "default": 8,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "dataset_id",
+          "order_ids",
+          "horizon_hours",
+          "weights"
+        ],
+        "title": "ReviewedMission",
+        "type": "object"
+      },
+      "ReviewedScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "deadline_shift_hours": {
+            "default": 0.0,
+            "maximum": 48.0,
+            "minimum": -48.0,
+            "title": "Deadline Shift Hours",
+            "type": "number"
+          },
+          "demand_multiplier": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 3.0,
+            "title": "Demand Multiplier",
+            "type": "number"
+          },
+          "enforce_material_constraints": {
+            "default": true,
+            "title": "Enforce Material Constraints",
+            "type": "boolean"
+          }
+        },
+        "title": "ReviewedScenario",
+        "type": "object"
+      },
+      "ReviewedWeights": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Cost",
+            "type": "integer"
+          },
+          "energy": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Energy",
+            "type": "integer"
+          },
+          "peak": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Peak",
+            "type": "integer"
+          },
+          "waste": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Waste",
+            "type": "integer"
+          }
+        },
+        "title": "ReviewedWeights",
         "type": "object"
       },
       "Routing": {
@@ -4847,6 +5258,191 @@
           }
         },
         "summary": "Create Mission"
+      }
+    },
+    "/api/missions/interpret": {
+      "post": {
+        "description": "Return an untrusted draft for human clarification; never run a mission.",
+        "operationId": "interpret_mission_text",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Interpret Mission Text"
+      }
+    },
+    "/api/missions/review": {
+      "post": {
+        "description": "Check a planner's explicit mission against the supported solver contract.",
+        "operationId": "review_mission",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewedMission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionCompatibility"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Review Mission"
+      }
+    },
+    "/api/missions/reviewed": {
+      "post": {
+        "operationId": "create_reviewed_mission",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewedMission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mission"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request conflicts with the current state (e.g. approval gate, mission already running)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ],
+                  "description": "Either a request-schema violation (detail is a list) or a business-rule violation such as REJECT without a reason (detail is a string).",
+                  "title": "Response 422 Create Reviewed Mission"
+                }
+              }
+            },
+            "description": "Schema violation (list detail) or business-rule violation (string detail)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Create Reviewed Mission"
       }
     },
     "/api/missions/{mission_id}": {

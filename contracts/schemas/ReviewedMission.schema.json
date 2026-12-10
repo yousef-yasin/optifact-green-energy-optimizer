@@ -1,0 +1,140 @@
+{
+  "$defs": {
+    "ReviewedScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "deadline_shift_hours": {
+          "default": 0.0,
+          "maximum": 48,
+          "minimum": -48,
+          "title": "Deadline Shift Hours",
+          "type": "number"
+        },
+        "demand_multiplier": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "maximum": 3,
+          "title": "Demand Multiplier",
+          "type": "number"
+        },
+        "enforce_material_constraints": {
+          "default": true,
+          "title": "Enforce Material Constraints",
+          "type": "boolean"
+        }
+      },
+      "title": "ReviewedScenario",
+      "type": "object"
+    },
+    "ReviewedWeights": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Cost",
+          "type": "integer"
+        },
+        "energy": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Energy",
+          "type": "integer"
+        },
+        "peak": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Peak",
+          "type": "integer"
+        },
+        "waste": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Waste",
+          "type": "integer"
+        }
+      },
+      "title": "ReviewedWeights",
+      "type": "object"
+    }
+  },
+  "$id": "ReviewedMission.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Explicit choices supplied by a planner, not inferred by an LLM.",
+  "properties": {
+    "created_by": {
+      "default": "planner",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Created By",
+      "type": "string"
+    },
+    "dataset_id": {
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "horizon_hours": {
+      "description": "Hours from dataset horizon start; cannot exceed source horizon.",
+      "exclusiveMinimum": 0,
+      "title": "Horizon Hours",
+      "type": "integer"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "order_ids": {
+      "description": "Existing order IDs from the selected source dataset.",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Order Ids",
+      "type": "array"
+    },
+    "run_async": {
+      "default": true,
+      "title": "Run Async",
+      "type": "boolean"
+    },
+    "scenario": {
+      "$ref": "#/$defs/ReviewedScenario"
+    },
+    "time_limit_s": {
+      "default": 30,
+      "maximum": 600,
+      "minimum": 1,
+      "title": "Time Limit S",
+      "type": "number"
+    },
+    "weights": {
+      "$ref": "#/$defs/ReviewedWeights"
+    },
+    "workers": {
+      "default": 8,
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Workers",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name",
+    "dataset_id",
+    "order_ids",
+    "horizon_hours",
+    "weights"
+  ],
+  "title": "ReviewedMission",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-schema-mode": "validation"
+}

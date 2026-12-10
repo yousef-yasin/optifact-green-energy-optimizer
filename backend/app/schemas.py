@@ -33,6 +33,8 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, WithJsonSchema
 
 from core import domain
 from core.domain import FactoryDataset, MissionConfig, Scenario, Weights
+from agents.mission_contract import MissionCompatibility, ReviewedMission
+from agents.mission_interpreter import MissionDraft, MissionText
 
 CONTRACT_VERSION = "1.0.0"
 
@@ -754,6 +756,10 @@ class AuditEntry(Strict):
 # ============================================================================ registry
 #: Models exported to contracts/schemas/ (name -> (type, JSON-Schema mode)).
 CONTRACT_MODELS: dict[str, tuple[Any, str]] = {
+    "ReviewedMission": (ReviewedMission, "validation"),
+    "MissionCompatibility": (MissionCompatibility, "serialization"),
+    "MissionText": (MissionText, "validation"),
+    "MissionDraft": (MissionDraft, "serialization"),
     # errors
     "ErrorResponse": (ErrorResponse, "serialization"),
     "RequestValidationErrorResponse": (RequestValidationErrorResponse, "serialization"),

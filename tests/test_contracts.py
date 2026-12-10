@@ -150,6 +150,8 @@ def test_existing_endpoints_preserved():
         ("GET", "/api/health"), ("GET", "/api/agents"), ("GET", "/api/datasets"),
         ("GET", "/api/datasets/{dataset_id}"), ("POST", "/api/datasets/demo/reset"), ("GET", "/api/overview"),
         ("POST", "/api/missions"), ("GET", "/api/missions"), ("GET", "/api/missions/{mission_id}"),
+        ("POST", "/api/missions/interpret"), ("POST", "/api/missions/review"),
+        ("POST", "/api/missions/reviewed"),
         ("GET", "/api/missions/{mission_id}/trace"), ("GET", "/api/plans/{plan_id}"),
         ("POST", "/api/plans/{plan_id}/decision"), ("POST", "/api/plans/{plan_id}/execute"),
         ("GET", "/api/executions"), ("GET", "/api/audit"), ("GET", "/api/plans/{plan_id}/report.{fmt}"),

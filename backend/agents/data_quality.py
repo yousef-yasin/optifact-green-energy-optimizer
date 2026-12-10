@@ -3,9 +3,63 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.domain import FactoryDataset
+from pydantic import ValidationError
+
+from core.domain import (Changeover, Downtime, FactoryDataset, FactoryInfo, Machine, Material,
+                         MaterialDelivery, Order, Product, Routing, TariffPeriod)
 
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
+from .isolated import run_isolated
+
+
+RECORD_MODELS = {"machines": Machine, "products": Product, "routings": Routing, "orders": Order,
+                 "materials": Material, "deliveries": MaterialDelivery, "tariff": TariffPeriod,
+                 "downtimes": Downtime, "changeovers": Changeover}
+
+
+def inspect_payload(payload: Any) -> dict[str, Any]:
+    """Inspect raw records before full validation; record validity here is schema-only."""
+    valid, invalid, missing = [], [], []
+    if not isinstance(payload, dict):
+        return {"valid_records": [], "invalid_records": [{"path": "$", "errors": ["Expected an object"]}],
+                "missing_fields": [], "valid_count": 0, "invalid_count": 1, "missing_count": 0,
+                "scope": "schema validation only"}
+
+    def inspect(path: str, model: type, value: Any) -> None:
+        try:
+            model.model_validate(value)
+            valid.append(path)
+        except ValidationError as exc:
+            errors = []
+            for error in exc.errors(include_url=False, include_input=False, include_context=False):
+                loc = ".".join(str(part) for part in error["loc"])
+                field_path = f"{path}.{loc}" if loc else path
+                if error["type"] == "missing":
+                    missing.append(field_path)
+                errors.append({"path": field_path, "code": error["type"], "message": error["msg"]})
+            invalid.append({"path": path, "errors": errors})
+
+    if "info" in payload:
+        inspect("info", FactoryInfo, payload["info"])
+    else:
+        missing.append("info")
+        invalid.append({"path": "info", "errors": [{"path": "info", "code": "missing", "message": "Field required"}]})
+    required = {name for name, field in FactoryDataset.model_fields.items() if field.is_required()}
+    for key, model in RECORD_MODELS.items():
+        if key not in payload:
+            if key in required:
+                missing.append(key)
+                invalid.append({"path": key, "errors": [{"path": key, "code": "missing", "message": "Field required"}]})
+            continue
+        rows = payload[key]
+        if not isinstance(rows, list):
+            invalid.append({"path": key, "errors": [{"path": key, "code": "list_type", "message": "Expected a list"}]})
+            continue
+        for index, row in enumerate(rows):
+            inspect(f"{key}[{index}]", model, row)
+    return {"valid_records": valid, "invalid_records": invalid, "missing_fields": missing,
+            "valid_count": len(valid), "invalid_count": len(invalid), "missing_count": len(missing),
+            "scope": "schema validation only; cross-record checks are reported separately"}
 
 
 def _issue(sev: str, code: str, msg: str) -> dict[str, str]:
@@ -39,9 +93,19 @@ def referential_integrity(ds: FactoryDataset) -> list[dict[str, str]]:
     for m in ds.machines:
         if m.initial_product_id and m.initial_product_id not in pids:
             out.append(_issue("WARNING", "REF_PRODUCT", f"{m.id} initial product {m.initial_product_id} unknown"))
-    ids = [o.id for o in ds.orders]
-    if len(ids) != len(set(ids)):
-        out.append(_issue("CRITICAL", "DUPLICATE_ORDER", "duplicate order ids"))
+    for label, records in (("MACHINE", ds.machines), ("PRODUCT", ds.products),
+                           ("MATERIAL", ds.materials), ("ORDER", ds.orders)):
+        ids = [record.id for record in records]
+        if len(ids) != len(set(ids)):
+            out.append(_issue("CRITICAL", f"DUPLICATE_{label}", f"duplicate {label.lower()} ids"))
+        if not records:
+            out.append(_issue("CRITICAL", f"NO_{label}", f"no {label.lower()} records"))
+    routes = [(r.product_id, r.machine_id) for r in ds.routings]
+    if len(routes) != len(set(routes)):
+        out.append(_issue("CRITICAL", "DUPLICATE_ROUTING", "duplicate product/machine routing"))
+    for change in ds.changeovers:
+        if change.from_product_id not in pids or change.to_product_id not in pids:
+            out.append(_issue("CRITICAL", "REF_PRODUCT", "changeover references unknown product"))
     return out
 
 
@@ -137,7 +201,8 @@ def material_sufficiency(ds: FactoryDataset, scenario) -> list[dict[str, Any]]: 
             req[p.masterbatch_id] = req.get(p.masterbatch_id, 0) + kg * p.masterbatch_ratio
     rows = []
     for m in ds.materials:
-        total = m.initial_stock_kg + sum(d.quantity_kg for d in ds.deliveries if d.material_id == m.id)
+        total = m.initial_stock_kg + sum(d.quantity_kg for d in ds.deliveries
+                                         if d.material_id == m.id and d.arrival_hour <= ds.info.horizon_hours)
         need = req.get(m.id, 0.0)
         rows.append({"material": m.id, "min_required_kg": round(need, 2), "available_in_horizon_kg": round(total, 2),
                      "coverage_pct": round(total / need * 100, 1) if need else None, "sufficient": total >= need})
@@ -151,6 +216,8 @@ class DataQualityAgent(Agent):
     def run(self, state: MissionState) -> AgentOutcome:
         ds: FactoryDataset = state.dataset
         sc = state.config.scenario
+        records = self.tool("inspect_record_schemas", {"timeout_s": 30},
+                            lambda: run_isolated("inspect_record_schemas", ds.model_dump(mode="json"), 30))
         issues: list[dict[str, Any]] = []
         issues += self.tool("check_referential_integrity", {}, lambda: referential_integrity(ds),
                             lambda r: {"issues": r})
@@ -160,6 +227,18 @@ class DataQualityAgent(Agent):
         issues += self.tool("check_physical_plausibility", {}, lambda: plausibility(ds), lambda r: {"issues": r})
         issues += self.tool("check_order_time_windows", sc.model_dump(), lambda: order_windows(ds, sc),
                             lambda r: {"issues": r})
+        # Material calculations dereference products and machines. Stop here when
+        # the input graph is broken so the agent reports the actual data errors.
+        if any(i["severity"] == "CRITICAL" for i in issues):
+            state.facts["data_quality"] = {"issues": issues, "materials": [], "records": records}
+            crit = [i for i in issues if i["severity"] == "CRITICAL"]
+            warn = [i for i in issues if i["severity"] == "WARNING"]
+            return AgentOutcome(status=AgentStatus.BLOCKED,
+                                summary=f"{len(crit)} critical data issue(s); optimization blocked.",
+                                output={"issues": issues, "blocking_errors": crit, "warning_details": warn,
+                                        "materials": [], "records": records, "critical": len(crit),
+                                        "warnings": len(warn), "score_method": "max(0, 100 - 25*critical - 5*warnings)",
+                                        "quality_score": max(0, 100 - 25 * len(crit) - 5 * len(warn))})
         mats = self.tool("check_material_sufficiency", sc.model_dump(), lambda: material_sufficiency(ds, sc),
                          lambda r: {"materials": r})
         for row in mats:
@@ -174,9 +253,11 @@ class DataQualityAgent(Agent):
             issues.append(_issue("INFO", "SYNTHETIC_DATA", ds.info.data_notice))
         crit = [i for i in issues if i["severity"] == "CRITICAL"]
         warn = [i for i in issues if i["severity"] == "WARNING"]
-        state.facts["data_quality"] = {"issues": issues, "materials": mats}
+        state.facts["data_quality"] = {"issues": issues, "materials": mats, "records": records}
         score = max(0, 100 - 25 * len(crit) - 5 * len(warn))
-        out = {"issues": issues, "materials": mats, "critical": len(crit), "warnings": len(warn),
+        out = {"issues": issues, "blocking_errors": crit, "warning_details": warn,
+               "materials": mats, "records": records, "critical": len(crit), "warnings": len(warn),
+               "score_method": "max(0, 100 - 25*critical - 5*warnings)",
                "quality_score": score}
         if crit:
             return AgentOutcome(status=AgentStatus.BLOCKED,

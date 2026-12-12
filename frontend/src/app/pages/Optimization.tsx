@@ -12,6 +12,8 @@ import { fmt, relTime, signedPct } from "../lib/format";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
 import { Gantt } from "../components/Gantt";
 import { CompareTable, Explanation, ValidationList } from "../components/PlanViews";
+import { SavedResult, SolverEvidence, Tradeoffs } from "../components/ResultEvidence";
+import { increasedTradeoffs } from "../../lib/resultPresentation";
 import { notifyPlansChanged } from "../components/Shell";
 import { Badge, Button, ErrorState, Field, MockTag, PageHeader, Panel, Segmented, Slider, StatusBadge, Toggle, NumberInput, cx, inputCls } from "../components/ui";
 
@@ -109,7 +111,7 @@ export default function Optimization() {
                     <div className="mb-3 overflow-x-auto"><Lifecycle status={result.status} /></div>
                     <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm text-soft">{result.id}</span><StatusBadge status={result.status} /><Badge>v{result.version}</Badge></div>
                     <h2 className="mt-1.5 text-lg font-semibold">{result.scenario.name}</h2>
-                    <p className="mt-0.5 text-xs text-muted">{result.solver.engine} · {result.solver.status} · {result.solver.wallTimeS.toFixed(1)} s · {fmt(result.solver.candidates)} candidates evaluated</p>
+                    <p className="mt-0.5 text-xs text-muted">{result.solver.engine} · {result.solver.status} · {result.solver.wallTimeS.toFixed(1)} s</p>
                   </div>
                   <div className="flex flex-wrap gap-6">
                     {[
@@ -120,6 +122,13 @@ export default function Optimization() {
                       <div key={x.l}><div className="text-[11px] text-faint">{x.l}</div><div className={cx("num text-2xl font-semibold", x.v >= 0 ? "text-lime" : "text-amber")}>{fmt(x.v)}</div><div className="text-[11px] text-muted">{x.u}</div></div>
                     ))}
                   </div>
+                </div>
+                <div className="mt-4 space-y-4">
+                  <SolverEvidence solver={{ status: result.solver.status, objective_value: null, best_bound: null, gap_pct: null, num_branches: null }} />
+                  <Tradeoffs rows={increasedTradeoffs(
+                    { hourlyDemandKw: result.baseline.kpis.maxDemandKw, makespanHours: result.baseline.kpis.makespanH },
+                    { hourlyDemandKw: result.optimized.kpis.maxDemandKw, makespanHours: result.optimized.kpis.makespanH },
+                  )} />
                 </div>
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                   <Segmented label="Result view" value={view} onChange={setView} options={[{ value: "summary", label: "Summary" }, { value: "schedule", label: "Schedule" }]} />
@@ -154,6 +163,7 @@ export default function Optimization() {
             </Panel>
           )}
 
+          <SavedResult />
           <Panel index="03" title="Scenario history" subtitle="All plans generated for this plant" pad={false}>
             {history.error ? <div className="p-5"><ErrorState message={history.error} onRetry={history.reload} /></div> : !history.data ? (
               <div className="space-y-2 p-5">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-10" />)}</div>

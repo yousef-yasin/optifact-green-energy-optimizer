@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { WorkspaceSettings } from "../data/types";
 import { mockConfig } from "../data/mock/config";
 import { safeStorage } from "../data/storage";
+import { tr } from "../i18n/core";
 import { DEFAULT_SETTINGS, type SettingsLoad, loadSettings, sanitizeSettings, saveSettings } from "./settingsStore";
 
 export { DEFAULT_SETTINGS };
@@ -36,7 +37,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const s = sanitizeSettings(raw);
     applyRuntime(s); setSettings(s);
     const r = saveSettings(store.kv, s);
-    return r.ok ? null : `Settings apply to this session but could not be stored: ${r.error}`;
+    return r.ok ? null : tr("Settings apply to this session but could not be stored: {error}", { error: r.error ?? "" });
   }, []);
   const reset = useCallback(() => save(DEFAULT_SETTINGS), [save]);
   const v = useMemo(() => ({ settings, save, reset, loadStatus: initial?.status ?? "empty", persistent: store.persistent }), [settings, save, reset]);
@@ -62,7 +63,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-20 right-4 z-[60] flex flex-col gap-2 lg:bottom-6" role="status" aria-live="polite">
+      <div className="pointer-events-none fixed bottom-20 end-4 z-[60] flex flex-col gap-2 lg:bottom-6" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="glass animate-fade-up pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-xl border border-line-strong px-4 py-3 text-sm shadow-2xl shadow-black/50">
             <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${t.tone === "good" ? "bg-good" : t.tone === "bad" ? "bg-bad" : "bg-info"}`} />

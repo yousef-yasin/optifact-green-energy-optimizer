@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Inbox, Loader2, RotateCw, X, XCircle } from "lucide-react";
 import type { PlanStatus } from "../data/types";
+import { tr } from "../i18n/core";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -47,7 +48,7 @@ export function Panel({ title, subtitle, actions, children, className, pad = tru
                 {title}
               </h2>
             )}
-            {subtitle && <p className={cx("mt-1 text-[12.5px] leading-snug text-muted", index && "pl-[30px]")}>{subtitle}</p>}
+            {subtitle && <p className={cx("mt-1 text-[12.5px] leading-snug text-muted", index && "ps-[30px]")}>{subtitle}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
@@ -82,7 +83,7 @@ export function Delta({ value, good = "down", suffix = "%", d = 1, className }: 
   return (
     <span className={cx("num inline-flex items-center gap-1 rounded-full px-2 py-[3px] font-mono text-[11px] font-medium leading-none ring-1 ring-inset",
       flat ? "bg-white/[.04] text-muted ring-white/[.06]" : favourable ? "bg-lime/[.09] text-lime ring-lime/20" : "bg-amber/[.09] text-amber ring-amber/25", className)}
-      title={flat ? "No change" : favourable ? "Favourable change" : "Unfavourable change"}>
+      title={tr(flat ? "No change" : favourable ? "Favourable change" : "Unfavourable change")}>
       {!flat && <svg viewBox="0 0 8 8" className={cx("h-[7px] w-[7px]", value > 0 && "rotate-180")} aria-hidden><path d="M4 7 0.5 1h7z" fill="currentColor" /></svg>}
       {value > 0 ? "+" : value < 0 ? "−" : "±"}{Math.abs(value).toFixed(d)}{suffix}
     </span>
@@ -142,10 +143,10 @@ const STATUS: Record<PlanStatus, { label: string; tone: "neutral" | "lime" | "am
   EXECUTED: { label: "Released", tone: "info" }, REJECTED: { label: "Rejected", tone: "bad" },
   SUPERSEDED: { label: "Superseded", tone: "neutral" }, INVALID: { label: "Invalid", tone: "bad" },
 };
-export const StatusBadge = ({ status }: { status: PlanStatus }) => <Badge tone={STATUS[status].tone} dot>{STATUS[status].label}</Badge>;
+export const StatusBadge = ({ status }: { status: PlanStatus }) => <Badge tone={STATUS[status].tone} dot>{tr(STATUS[status].label)}</Badge>;
 
 export const MockTag = ({ children = "Demo data" }: { children?: ReactNode }) => (
-  <span className="inline-flex items-center rounded border border-dashed border-amber/40 px-1.5 py-px font-mono text-[10px] uppercase tracking-wider text-amber/90">{children}</span>
+  <span className="inline-flex items-center rounded border border-dashed border-amber/40 px-1.5 py-px font-mono text-[10px] uppercase tracking-wider text-amber/90">{typeof children === "string" ? tr(children) : children}</span>
 );
 
 // ── Tabs / segmented ──────────────────────────────────────────────────────
@@ -169,7 +170,7 @@ export const Skeleton = ({ className }: { className?: string }) => <div classNam
 
 export function PageSkeleton() {
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Loading">
+    <div className="space-y-5" aria-busy="true" aria-label={tr("Loading")}>
       <Skeleton className="h-9 w-64" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>
       <Skeleton className="h-80 rounded-2xl" />
@@ -177,13 +178,14 @@ export function PageSkeleton() {
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({ message, onRetry, empty }: { message: string; onRetry?: () => void; empty?: boolean }) {
+  if (empty) return <EmptyState title={tr("Nothing here yet")} body={tr(message)} action={onRetry && <Button size="sm" onClick={onRetry} icon={<RotateCw className="h-3.5 w-3.5" />}>{tr("Refresh")}</Button>} />;
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-bad/20 bg-bad/[.04] px-6 py-14 text-center animate-fade-up" role="alert">
       <div className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-bad/10"><AlertTriangle className="h-5 w-5 text-bad" /></div>
-      <h3 className="text-sm font-semibold">Couldn’t load this view</h3>
-      <p className="mt-1 max-w-md text-sm text-muted">{message}</p>
-      {onRetry && <Button className="mt-5" size="sm" onClick={onRetry} icon={<RotateCw className="h-3.5 w-3.5" />}>Retry</Button>}
+      <h3 className="text-sm font-semibold">{tr("Couldn’t load this view")}</h3>
+      <p className="mt-1 max-w-md text-sm text-muted">{tr(message)}</p>
+      {onRetry && <Button className="mt-5" size="sm" onClick={onRetry} icon={<RotateCw className="h-3.5 w-3.5" />}>{tr("Retry")}</Button>}
     </div>
   );
 }
@@ -200,8 +202,8 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 }
 
 export const CheckIcon = ({ ok }: { ok: boolean }) => ok
-  ? <CheckCircle2 className="h-4 w-4 shrink-0 text-good" aria-label="passed" />
-  : <XCircle className="h-4 w-4 shrink-0 text-bad" aria-label="failed" />;
+  ? <CheckCircle2 className="h-4 w-4 shrink-0 text-good" aria-label={tr("passed")} />
+  : <XCircle className="h-4 w-4 shrink-0 text-bad" aria-label={tr("failed")} />;
 
 // ── Form controls ─────────────────────────────────────────────────────────
 export const inputCls = "h-10 w-full rounded-lg border border-line-strong bg-base px-3 text-sm text-ink placeholder:text-faint transition focus:border-lime/50 focus:outline-none focus:ring-2 focus:ring-lime/15";
@@ -225,7 +227,7 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
       </span>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
         className={cx("relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-lime" : "bg-line-strong")}>
-        <span className={cx("absolute top-0.5 h-4 w-4 rounded-full shadow transition-all", checked ? "left-[18px] bg-lime-ink" : "left-0.5 bg-soft")} />
+        <span className={cx("absolute top-0.5 h-4 w-4 rounded-full shadow transition-all", checked ? "start-[18px] bg-lime-ink" : "start-0.5 bg-soft")} />
       </button>
     </label>
   );
@@ -310,7 +312,7 @@ export function StateIndicator({ state, compact }: { state: OpState; compact?: b
   }[state];
   return (
     <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border font-medium", compact ? "px-1.5 py-px text-[10.5px]" : "px-2 py-0.5 text-[11px]", s.ring, s.text)}>
-      {glyph}{s.label}
+      {glyph}{tr(s.label)}
     </span>
   );
 }
@@ -353,10 +355,10 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" aria-hidden="true" tabIndex={-1} onClick={onClose} />
-      <aside className="glass absolute inset-y-0 right-0 flex w-full max-w-xl flex-col border-l border-line-strong shadow-2xl animate-fade-up">
+      <aside className="glass absolute inset-y-0 end-0 flex w-full max-w-xl flex-col border-s border-line-strong shadow-2xl animate-fade-up">
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 id="drawer-title" className="min-w-0 text-sm font-semibold">{title}</h2>
-          <Button ref={closeRef} variant="ghost" size="sm" onClick={onClose} aria-label="Close panel"><X className="h-4 w-4" /></Button>
+          <Button ref={closeRef} variant="ghost" size="sm" onClick={onClose} aria-label={tr("Close panel")}><X className="h-4 w-4" /></Button>
         </header>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
       </aside>

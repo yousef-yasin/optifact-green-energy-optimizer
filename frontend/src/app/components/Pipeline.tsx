@@ -1,40 +1,72 @@
 import type { PlanStatus } from "../data/types";
-import { Check, Loader2, X } from "lucide-react";
+import type { PipelineStage, StageState } from "../data/pipeline";
+import { Ban, Check, Loader2, Minus, X } from "lucide-react";
 import { AGENTS } from "../data/mock/dataset";
 import { cx } from "./ui";
+import { tr } from "../i18n/core";
 
-/** Eight-stage agent pipeline. `step` = index of the running stage (-1 idle, AGENTS.length = finished). */
-export function Pipeline({ step, failed }: { step: number; failed?: boolean }) {
-  const n = AGENTS.length;
-  const done = Math.max(0, Math.min(n, step));
-  const pct = step < 0 ? 0 : (done / n) * 100;
-  const idle = step < 0;
+type Vis = "done" | "warn" | "run" | "wait" | "fail" | "blocked" | "skip";
+const VIS: Record<StageState, Vis> = {
+  completed: "done", warning: "warn", running: "run", pending: "wait", failed: "fail", blocked: "blocked", skipped: "skip", not_run: "skip",
+};
+const SR: Record<Vis, string> = {
+  done: "(complete)", warn: "(completed with warnings)", run: "(running)", wait: "(waiting)", fail: "(failed)", blocked: "(blocked)", skip: "(not run)",
+};
+
+/**
+ * Eight-stage agent pipeline. With `stages` (from the run's trace) each agent shows its real state —
+ * completed, warning, blocked, failed or not run. Without it, `step` = index of the running stage
+ * (-1 idle, agents.length = finished); `failed` is only meaningful together with `stages`.
+ */
+export function Pipeline({ step, failed, agents = AGENTS, stages }: { step: number; failed?: boolean; agents?: { name: string; role: string }[]; stages?: PipelineStage[] | null }) {
+  const list = stages?.length ? stages : agents.map((a) => ({ ...a, state: undefined as StageState | undefined, summary: null as string | null | undefined }));
+  const n = list.length;
+  const settled = stages?.length ? stages.filter((s) => s.state !== "pending" && s.state !== "running" && s.state !== "not_run" && s.state !== "skipped").length : Math.max(0, Math.min(n, step));
+  const done = Math.max(0, Math.min(n, settled));
+  const pct = step < 0 && !stages?.length ? 0 : (done / n) * 100;
+  const idle = step < 0 && !stages?.length;
+  const stopped = failed || !!stages?.some((s) => s.state === "failed" || s.state === "blocked");
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
-        <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[.06]" role="progressbar" aria-label="Pipeline progress"
-          aria-valuemin={0} aria-valuemax={n} aria-valuenow={done} aria-valuetext={idle ? "Not started" : `${done} of ${n} stages complete`}>
-          <div className={cx("h-full rounded-full transition-[width] duration-500 ease-out", failed ? "bg-bad" : "bg-gradient-to-r from-lime-2 to-lime")} style={{ width: `${pct}%` }} />
-          {!idle && !failed && step < n && <div className="sweep absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" />}
+        <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[.06]" role="progressbar" aria-label={tr("Pipeline progress")}
+          aria-valuemin={0} aria-valuemax={n} aria-valuenow={done} aria-valuetext={idle ? tr("Not started") : tr("{done} of {n} stages complete", { done, n })}>
+          <div className={cx("h-full rounded-full transition-[width] duration-500 ease-out", stopped ? "bg-amber" : "bg-gradient-to-r from-lime-2 to-lime")} style={{ width: `${pct}%` }} />
+          {!idle && !stopped && step < n && <div className="sweep absolute inset-y-0 start-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" />}
         </div>
-        <span className="num w-16 text-right font-mono text-[11px] text-muted">{idle ? "idle" : `${done}/${n}`}</span>
+        <span className="num w-16 text-end font-mono text-[11px] text-muted">{idle ? tr("idle") : `${done}/${n}`}</span>
       </div>
       <ol className="grid gap-2 sm:grid-cols-2">
-        {AGENTS.map((a, i) => {
-          const st = failed && i === step ? "fail" : i < step ? "done" : i === step ? "run" : "wait";
+        {list.map((a, i) => {
+          const st: Vis = a.state ? VIS[a.state] : i < step ? "done" : i === step ? "run" : "wait";
+          const showSummary = (st === "fail" || st === "blocked") && a.summary;
           return (
-            <li key={a.name} aria-current={st === "run" ? "step" : undefined}
+            <li key={a.name} aria-current={st === "run" ? "step" : undefined} data-state={a.state ?? st}
               className={cx("relative flex items-start gap-3 overflow-hidden rounded-xl border px-4 py-3 transition-all duration-300",
-                st === "run" ? "border-lime/40 bg-lime/[.05] shadow-[0_0_0_3px_rgba(198,244,50,.06)]" : st === "fail" ? "border-bad/40 bg-bad/[.06]" : st === "done" ? "border-line bg-base/60" : idle ? "border-line/70 bg-base/30" : "border-line/60 opacity-55")}>
+                st === "run" ? "border-lime/40 bg-lime/[.05] shadow-[0_0_0_3px_rgba(198,244,50,.06)]"
+                  : st === "fail" ? "border-bad/40 bg-bad/[.06]"
+                  : st === "blocked" ? "border-amber/40 bg-amber/[.06]"
+                  : st === "done" || st === "warn" ? "border-line bg-base/60"
+                  : st === "skip" ? "border-dashed border-line/70 bg-transparent opacity-60"
+                  : idle ? "border-line/70 bg-base/30" : "border-line/60 opacity-55")}>
               <span className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[10.5px]",
-                st === "done" ? "bg-lime text-lime-ink" : st === "run" ? "bg-lime/15 text-lime ring-1 ring-lime/40" : st === "fail" ? "bg-bad/20 text-bad" : "bg-raised text-faint ring-1 ring-white/[.06]")}>
-                {st === "done" ? <Check className="h-3.5 w-3.5" aria-hidden /> : st === "run" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : st === "fail" ? <X className="h-3.5 w-3.5" aria-hidden /> : String(i + 1).padStart(2, "0")}
+                st === "done" ? "bg-lime text-lime-ink" : st === "warn" ? "bg-amber text-lime-ink" : st === "run" ? "bg-lime/15 text-lime ring-1 ring-lime/40"
+                  : st === "fail" ? "bg-bad/20 text-bad" : st === "blocked" ? "bg-amber/20 text-amber" : "bg-raised text-faint ring-1 ring-white/[.06]")}>
+                {st === "done" || st === "warn" ? <Check className="h-3.5 w-3.5" aria-hidden /> : st === "run" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  : st === "fail" ? <X className="h-3.5 w-3.5" aria-hidden /> : st === "blocked" ? <Ban className="h-3.5 w-3.5" aria-hidden />
+                  : st === "skip" ? <Minus className="h-3.5 w-3.5" aria-hidden /> : String(i + 1).padStart(2, "0")}
               </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm text-ink">{a.name}
-                  <span className="sr-only">{st === "done" ? "(complete)" : st === "run" ? "(running)" : st === "fail" ? "(failed)" : "(waiting)"}</span>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-ink">{tr(a.name)}
+                  {(st === "fail" || st === "blocked" || st === "skip") && (
+                    <span className={cx("rounded px-1.5 py-px font-mono text-[10px] uppercase", st === "fail" ? "bg-bad/15 text-bad" : st === "blocked" ? "bg-amber/15 text-amber" : "text-faint")}>
+                      {tr(st === "fail" ? "Failed" : st === "blocked" ? "Blocked" : "Not run")}
+                    </span>
+                  )}
+                  <span className="sr-only">{tr(SR[st])}</span>
                 </div>
-                <div className="text-xs leading-snug text-muted">{a.role}</div>
+                <div className="text-xs leading-snug text-muted">{tr(a.role)}</div>
+                {showSummary && <div className={cx("mt-1 text-xs leading-snug", st === "fail" ? "text-bad" : "text-amber")}>{a.summary}</div>}
               </div>
             </li>
           );
@@ -54,7 +86,7 @@ export function Lifecycle({ status }: { status: PlanStatus }) {
   };
   const s = at[status];
   return (
-    <ol className="flex items-center gap-0 text-[11px]" aria-label="Plan lifecycle">
+    <ol className="flex items-center gap-0 text-[11px]" aria-label={tr("Plan lifecycle")}>
       {LIFE.map((l, i) => {
         const done = i < s.i || (i === s.i && status === "EXECUTED");
         const cur = i === s.i;
@@ -68,7 +100,7 @@ export function Lifecycle({ status }: { status: PlanStatus }) {
                 tone === "done" ? "bg-lime text-lime-ink" : tone === "cur" ? "ring-1 ring-amber" : tone === "bad" ? "bg-bad/20" : "ring-1 ring-white/15")}>
                 {tone === "done" ? <Check className="h-2.5 w-2.5" aria-hidden /> : tone === "bad" ? <X className="h-2.5 w-2.5" aria-hidden /> : tone === "cur" ? <span className="h-1.5 w-1.5 rounded-full bg-amber animate-pulse-dot" /> : null}
               </span>
-              <span className={cx(!cur && "hidden md:inline")}>{cur && s.note ? s.note : l}</span>
+              <span className={cx(!cur && "hidden md:inline")}>{tr(cur && s.note ? s.note : l)}</span>
             </span>
           </li>
         );

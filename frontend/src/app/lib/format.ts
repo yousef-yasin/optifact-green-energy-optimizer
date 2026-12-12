@@ -1,4 +1,5 @@
 import { SITE } from "../data/mock/dataset";
+import { getLang, localeOf, tr } from "../i18n/core";
 
 export const fmt = (v: number | null | undefined, d = 0) =>
   v === null || v === undefined || Number.isNaN(v) ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -12,18 +13,21 @@ export const hourDate = (h: number) => new Date(start + h * 3600e3);
 export const hourLabel = (h: number, withDay = true) => {
   const d = hourDate(h);
   const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  return withDay ? `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${t}` : t;
+  return withDay ? `${d.toLocaleDateString(localeOf(getLang()), { weekday: "short" })} ${t}` : t;
 };
 
 export const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(localeOf(getLang()), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function relTime(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return `${Math.floor(s / 86400)} d ago`;
+  if (s < 60) return tr("just now");
+  if (s < 3600) return tr("{n} min ago", { n: Math.floor(s / 60) });
+  if (s < 86400) return tr("{n} h ago", { n: Math.floor(s / 3600) });
+  return tr("{n} d ago", { n: Math.floor(s / 86400) });
 }
 
-export const BAND_LABEL = { PEAK: "Peak", SHOULDER: "Shoulder", OFF_PEAK: "Off-peak" } as const;
+/** Tariff band names in the active language (getters, so they follow a language switch). */
+export const BAND_LABEL: Readonly<Record<"PEAK" | "SHOULDER" | "OFF_PEAK", string>> = {
+  get PEAK() { return tr("Peak"); }, get SHOULDER() { return tr("Shoulder"); }, get OFF_PEAK() { return tr("Off-peak"); },
+};

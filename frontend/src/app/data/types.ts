@@ -53,7 +53,15 @@ export interface Decision { action: DecisionAction; reviewer: string; comment: s
 export interface Plan {
   id: string; version: number; createdAt: string; createdBy: string; status: PlanStatus; scenario: ScenarioConfig;
   baseline: Schedule; optimized: Schedule; validation: ValidationCheck[]; explanation: string[];
-  solver: { engine: string; status: "OPTIMAL" | "FEASIBLE"; wallTimeS: number; candidates: number; note: string };
+  /**
+   * Solver result. `objective`, `bound` and `gapPct` come straight from CP-SAT (lower objective is better; `bound` is the best proven
+   * lower bound). They are null when the source has no proven bound (mock heuristic, reviewer-modified plans). `branches` is the
+   * CP-SAT branch count (null for the mock heuristic, which does not branch).
+   */
+  solver: {
+    engine: string; status: "OPTIMAL" | "FEASIBLE"; wallTimeS: number; note: string;
+    branches: number | null; objective: number | null; bound: number | null; gapPct: number | null;
+  };
   decisions: Decision[]; executedAt: string | null;
 }
 export type PlanSummary = Pick<Plan, "id" | "version" | "createdAt" | "createdBy" | "status" | "scenario"> & {

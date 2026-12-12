@@ -143,6 +143,7 @@ export const api = {
   execute: (id: string, actor: string) =>
     req<Record<string, unknown>>(`/api/plans/${id}/execute`, { method: "POST", body: JSON.stringify({ actor }) }),
   audit: (missionId?: string) => req<AuditRec[]>(`/api/audit${missionId ? `?mission_id=${missionId}` : ""}`),
+  agents: () => req<{ name: string; role: string }[]>("/api/agents"),
   health: () => req<{ status: string; ortools: string; llm: LlmStatus; agents: string[] }>("/api/health"),
 };
 

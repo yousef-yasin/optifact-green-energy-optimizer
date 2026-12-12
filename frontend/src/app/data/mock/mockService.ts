@@ -4,6 +4,7 @@ import { type KV, loadVersioned, removeKey, safeStorage, saveVersioned } from ".
 import { AGENTS, DOWNTIMES, MACHINES, MATERIALS, ORDERS, PRODUCTS, ROUTINGS, SITE, TARIFF, bandAt } from "./dataset";
 import { buildSchedule, explain, summarize, validate } from "./engine";
 import { PRESETS } from "../presets";
+import { MissionRunError } from "../pipeline";
 
 import { mockConfig } from "./config";
 export { mockConfig };
@@ -122,7 +123,7 @@ export function createMockService(opts: MockServiceOptions = {}): DataService & 
       status: status ?? (valid ? "PENDING_APPROVAL" : "INVALID"), explanation: explain(baseline, optimized),
       solver: {
         engine: "Demo heuristic (client-side)", status: "FEASIBLE", wallTimeS: Math.min(cfg.timeLimitS, 2 + optimized.ops.length * 0.07),
-        candidates: optimized.ops.length * 6, note: "Mock data source. The backend solves the same problem with OR-Tools CP-SAT.",
+        branches: null, objective: null, bound: null, gapPct: null, note: "Mock data source. The backend solves the same problem with OR-Tools CP-SAT.",
       },
       decisions: [], executedAt: null,
     };
@@ -237,7 +238,13 @@ export function createMockService(opts: MockServiceOptions = {}): DataService & 
     runOptimization: (cfg, createdBy, onStep) => new Promise((res, rej) => {
       let i = 0;
       const tick = () => {
-        if (mockConfig.fail && i === 1) return rej(new Error("Simulated failure in the Data Quality agent — turn off “Fail requests” in Settings › Data source."));
+        if (mockConfig.fail && i === 1) {
+          const reason = "Simulated failure in the Data Quality agent — turn off “Fail requests” in Settings › Data source.";
+          return rej(new MissionRunError({
+            missionId: null, outcome: "FAILED", reason,
+            stages: AGENTS.map((a, k) => ({ ...a, state: k < 1 ? "completed" : k === 1 ? "failed" : "not_run", summary: k === 1 ? reason : null })),
+          }));
+        }
         onStep?.(i);
         if (i >= AGENTS.length) {
           try {

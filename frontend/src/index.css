@@ -132,3 +132,10 @@ input[type="range"] { accent-color: var(--color-lime); }
   .print-area { position: absolute; inset: 0; box-shadow: none !important; border: none !important; background: #fff !important; color: #111 !important; }
   .print-area * { color: #111 !important; border-color: #ccc !important; background: transparent !important; }
 }
+
+/* ── Arabic / RTL ─────────────────────────────────────────────────────────
+   Inter has no Arabic glyphs: name Arabic-capable fallbacks explicitly, and
+   drop tracking, which breaks the joining of Arabic letters. Mono identifiers
+   (PLN-…, IM-01, kWh) keep their font and stay LTR via the bidi algorithm. */
+html:lang(ar) body { font-family: "Inter Variable", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif; }
+html:lang(ar) :where(*):not(.font-mono) { letter-spacing: normal; }

@@ -23,3 +23,14 @@ Open http://127.0.0.1:8010 (backend serves the built UI). Dev UI: `cd frontend; 
   Regenerate with `backend\.venv\Scripts\python.exe scripts\export_contracts.py`, verify with `--check`.
 
 Port 8010 is used because 8000 is commonly taken. Optional LLM: `ollama pull qwen3:4b`; without it a deterministic explanation is used.
+
+In **Optimization → Saved optimization result**, open a saved plan-detail API JSON response or an agent trace export containing a `plan`. This viewer reads the selected file in the browser without sending it to the API. Include `baseline.kpis` to see increases in peak hourly demand and makespan. Peak hourly demand comes from the one-hour electricity profile. It is distinct from the maximum demand reported at the solver's finer time resolution.
+
+The viewer provides Arabic labels for validation checks C10–C12. The frontend has no verified localization mechanism for backend explanations, so it labels and displays the original explanation verbatim. The demo scheduler has no solver objective bound or branch count. Its synthetic candidate total is not used as a substitute.
+
+Run the focused result rendering tests without a server or temporary bundle from the repository root:
+
+```powershell
+node frontend/node_modules/typescript/bin/tsc --project frontend/tsconfig.json --noEmit --incremental false
+node --test --test-reporter=spec frontend/tests/unit/result-presentation.test.mjs
+```

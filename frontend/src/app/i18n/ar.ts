@@ -588,4 +588,17 @@ export const AR: Record<string, string> = {
   "Trade-offs to review": "مقايضات تتطلب المراجعة",
   "These metrics get worse compared with the baseline in exchange for the gains above.": "تسوء هذه المؤشرات مقارنة بخط الأساس مقابل المكاسب أعلاه.",
   "Generated in English by the planning engine and shown unchanged — figures are not re-translated to avoid altering them.": "أُنشئ هذا النص بالإنجليزية بواسطة محرك التخطيط ويُعرض دون تغيير — لا تُعاد ترجمة الأرقام تجنبًا لتحريفها.",
+
+  // ── saved result viewer (PR #4) ──────────────────────────────────────
+  "Saved optimization result": "نتيجة تحسين محفوظة",
+  "Inspect a plan export using only the local file.": "افحص ملف خطة مُصدَّرة باستخدام الملف المحلي فقط.",
+  "Open result JSON": "فتح ملف نتيجة JSON",
+  "Choose a valid OPTIFACT plan-detail JSON export or agent trace with a plan.": "اختر ملف JSON صالحًا لتفاصيل خطة OPTIFACT أو سجل وكلاء يحتوي على خطة.",
+  "Trade-offs need a plan-detail export with baseline KPIs.": "يتطلب عرض المقايضات ملف تفاصيل خطة يتضمن مؤشرات خط الأساس.",
+  "Optimization trade-offs": "مقايضات التحسين",
+  "Solver objective value": "قيمة هدف المُحلّل",
+  "Unavailable": "غير متاح",
+  "Peak hourly demand": "ذروة الطلب بالساعة",
+  "FEASIBLE means the solver found a solution. It did not prove that the solution is optimal.": "تعني الحالة FEASIBLE أن المُحلّل وجد حلًا، لكنه لم يُثبت أن الحل هو الأمثل.",
+  "Original backend text. A verified Arabic translation is unavailable.": "النص الأصلي من الخادم. لا تتوفر ترجمة عربية مُتحقق منها.",
 };

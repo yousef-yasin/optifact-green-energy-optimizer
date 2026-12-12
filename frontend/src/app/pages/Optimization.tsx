@@ -15,6 +15,7 @@ import { fmt, relTime, signedPct } from "../lib/format";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
 import { Gantt } from "../components/Gantt";
 import { CompareTable, Explanation, SolverDetails, TradeOffs, ValidationList } from "../components/PlanViews";
+import { SavedResult } from "../components/ResultEvidence";
 import { notifyPlansChanged } from "../components/Shell";
 import { Badge, Button, ErrorState, Field, MockTag, PageHeader, Panel, Segmented, Slider, StatusBadge, Toggle, NumberInput, cx, inputCls } from "../components/ui";
 
@@ -185,6 +186,7 @@ export default function Optimization() {
             </Panel>
           )}
 
+          <SavedResult />
           <Panel index="03" title={tr("Scenario history")} subtitle={tr("All plans generated for this plant")} pad={false}>
             {history.error ? <div className="p-5"><ErrorState message={history.error} empty={history.empty} onRetry={history.reload} /></div> : !history.data ? (
               <div className="space-y-2 p-5">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-10" />)}</div>

@@ -6,6 +6,7 @@ import { fmt, pct } from "../lib/format";
 import type { Comparison, Plan } from "../lib/api";
 import Gantt from "../components/Gantt";
 import EnergyChart from "../components/EnergyChart";
+import { ArabicCheckLabel, backendTradeoffs, OriginalExplanation, SolverEvidence, Tradeoffs } from "../app/components/ResultEvidence";
 import { Badge, Button, Card, Delta, Empty, ErrorBox, PageHeader, SectionTitle, StatusBadge } from "../components/ui";
 
 export function ComparisonTable({ cmp }: { cmp: Comparison }) {
@@ -34,16 +35,15 @@ export function SolverCard({ plan }: { plan: Plan }) {
   return (
     <Card>
       <SectionTitle title="Solver" sub={s.engine} right={<StatusBadge status={s.status} />} />
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-        {[["Objective", s.objective_value?.toLocaleString()], ["Proven bound", s.best_bound?.toLocaleString()],
-          ["Gap to bound", s.gap_pct != null ? `${s.gap_pct}%` : "–"], ["Runtime", `${s.wall_time_s} s / ${s.time_limit_s} s`],
+      <SolverEvidence solver={s} />
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+        {[["Runtime", `${s.wall_time_s} s / ${s.time_limit_s} s`],
           ["Variables", s.num_variables.toLocaleString()], ["Constraints", s.num_constraints.toLocaleString()],
           ["Workers", s.workers], ["Warm start", s.hint_used ? "baseline plan" : "none"]].map(([k, v]) => (
           <div key={String(k)}><dt className="text-[11px] uppercase tracking-wider text-muted">{k}</dt><dd className="num font-medium">{v ?? "–"}</dd></div>))}
       </dl>
       <p className="mt-3 text-xs text-muted">
-        {s.status === "OPTIMAL" ? "Proven optimal for the weighted objective." :
-          s.status === "FEASIBLE" ? "Feasible and verified, but not proven optimal within the time limit. The gap is the maximum possible remaining improvement of the objective." : ""}
+        {s.status === "OPTIMAL" && "Proven optimal for the weighted objective."}
       </p>
     </Card>
   );
@@ -59,6 +59,7 @@ export function ValidationList({ plan }: { plan: Plan }) {
           <li key={c.id} className="flex items-start gap-2 text-sm">
             {c.passed ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-forest-600" /> : <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />}
             <div><span className="font-mono text-[11px] text-muted">{c.id}</span> {c.name}
+              <ArabicCheckLabel id={c.id} />
               {!c.passed && <ul className="mt-1 list-disc pl-4 text-xs text-red-700">{c.violations.slice(0, 4).map((v, i) => <li key={i}>{v}</li>)}</ul>}</div>
           </li>))}
       </ul>
@@ -111,6 +112,7 @@ export default function Results() {
           </Card>))}
       </div>
 
+      <Tradeoffs rows={backendTradeoffs(b ?? null, k)} />
       <Card>
         <SectionTitle title="Production schedule (Gantt)" sub="Hover any bar for timing, energy and due date. Hatched = changeover, grey stripes = maintenance."
           right={baseline && <div className="flex rounded-lg bg-surface p-0.5 text-xs">
@@ -151,7 +153,7 @@ export default function Results() {
         {plan.explanation && (
           <Card>
             <SectionTitle title="Decision explanation" right={<Badge tone={plan.explanation.source === "llm" ? "blue" : "gray"}>{plan.explanation.source === "llm" ? `LLM · ${plan.explanation.model} · grounded` : "deterministic"}</Badge>} />
-            <p className="text-sm leading-relaxed text-ink">{plan.explanation.text}</p>
+            <OriginalExplanation text={plan.explanation.text} />
             {plan.explanation.llm_detail && <p className="mt-2 text-[11px] text-muted">{plan.explanation.llm_detail}</p>}
           </Card>)}
         <ValidationList plan={plan} />

@@ -7,6 +7,7 @@ import { LANG_KEY, applyDocument, dirOf, getLang, loadLang, saveLang, setCurrent
 import { memoryKV } from "../../src/app/data/storage";
 import { BAND_LABEL, relTime } from "../../src/app/lib/format";
 import { PRESETS } from "../../src/app/data/presets";
+import { FEASIBLE_NOTE, ORIGINAL_EXPLANATION_NOTE, increasedTradeoffs, solverMetrics } from "../../src/lib/resultPresentation";
 import { AGENTS, DOWNTIMES, SITE } from "../../src/app/data/mock/dataset";
 
 const SRC = path.resolve(process.cwd(), "src");
@@ -128,6 +129,11 @@ test("data-driven labels (nav, statuses, presets, agents, checks, notices) are t
     "Independent Validation Agent", "Decision Explanation Agent", "Human Approval Controller",
     "Every operation scheduled exactly once", "No overlapping jobs / changeovers on any machine", "Material inventory and delivery timing",
     "No plans yet — run an optimization to create the first plan.",
+    // saved-result viewer: labels and notes translated at render time
+    ...solverMetrics().flatMap((m) => [m.label, m.value]),
+    ...increasedTradeoffs({ hourlyDemandKw: 0, makespanHours: 0 }, { hourlyDemandKw: 1, makespanHours: 1 }).map((r) => r.label),
+    FEASIBLE_NOTE, ORIGINAL_EXPLANATION_NOTE,
+    "Choose a valid OPTIFACT plan-detail JSON export or agent trace with a plan.",
     ...PRESETS.map((p) => p.name), "Custom scenario",
     ...AGENTS.flatMap((a) => [a.name, a.role]),
     ...DOWNTIMES.map((d) => d.description),

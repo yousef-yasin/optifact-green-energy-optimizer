@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { data, type Telemetry } from "../data/service";
-import { DOWNTIMES, MACHINES, TARIFF, bandAt, productById } from "../data/mock/dataset";
+import { TARIFF, bandAt, productById } from "../data/mock/dataset";
 import type { MachineState, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
+import { machineStateAt, planStatusSentence } from "../lib/planInsights";
 import { tr } from "../i18n/core";
 import { useT } from "../i18n/I18nProvider";
 import { BAND_LABEL, deltaPct, fmt, hourLabel, relTime } from "../lib/format";
@@ -12,15 +13,6 @@ import { BAND_SOLID, SERIES } from "../lib/colors";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
 import { Button, CountUp, Delta, ErrorState, Meter, Micro, MockTag, PageHeader, PageSkeleton, Panel, Segmented, Spark, StateIndicator, StatusBadge, cx } from "../components/ui";
 
-function machineState(plan: Plan, id: string, hour: number): { state: MachineState; product: string | null } {
-  const dt = DOWNTIMES.find((d) => d.machineId === id && hour >= d.start && hour < d.end);
-  if (dt) return { state: dt.kind === "MAINTENANCE" ? "MAINTENANCE" : "UNSTAFFED", product: null };
-  if (plan.optimized.changeovers.some((c) => c.machineId === id && hour >= c.start && hour < c.end)) return { state: "CHANGEOVER", product: null };
-  const op = plan.optimized.ops.find((o) => o.machineId === id && hour >= o.start && hour < o.end);
-  return op ? { state: "RUNNING", product: op.productId } : { state: "IDLE", product: null };
-}
-
-const INSTALLED_KW = MACHINES.reduce((t, m) => t + m.nominalKw, 0);
 const STATE_ORDER: MachineState[] = ["RUNNING", "CHANGEOVER", "IDLE", "MAINTENANCE", "UNSTAFFED"];
 
 /** Next tariff change after `hour` (horizon hours). */
@@ -56,6 +48,7 @@ function SplitBars({ rows, legend }: { rows: { label: string; parts: { v: number
 export default function Overview() {
   useT(); // re-render on language change; strings below use tr()
   const plan = useAsync(() => data.activePlan());
+  const reference = useAsync(() => data.reference());
   const plans = useAsync(() => data.listPlans());
   const audit = useAsync(() => data.audit());
   const [tel, setTel] = useState<Telemetry | null>(null);
@@ -70,10 +63,15 @@ export default function Overview() {
   const todayKwh = useMemo(() => p ? p.optimized.hourly.slice(24, hour + 1).reduce((a, x) => a + x.kw, 0) : 0, [p, hour]);
   // trend = the plan's last 12 hours followed by live simulated samples, so the line is meaningful from first paint
   const trend = useMemo(() => p ? [...p.optimized.hourly.slice(Math.max(0, hour - 11), hour + 1).map((h) => h.kw), ...live] : [], [p, hour, live]);
-  const states = useMemo(() => p ? MACHINES.map((m) => ({ m, ...machineState(p, m.id, hour) })) : [], [p, hour]);
+  const ref = reference.data;
+  const states = useMemo(() => p && ref ? ref.machines.map((m) => ({ m, ...machineStateAt(p, ref.downtimes, m.id, hour) })) : [], [p, ref, hour]);
 
   if (plan.error) return <ErrorState message={plan.error} empty={plan.empty} onRetry={plan.reload} />;
-  if (!p || !k || !b) return <PageSkeleton />;
+  if (reference.error) return <ErrorState message={reference.error} onRetry={reference.reload} />;
+  if (!p || !k || !b || !ref) return <PageSkeleton />;
+
+  const installedKw = ref.machines.reduce((t, m) => t + m.nominalKw, 0);
+  const released = p.status === "EXECUTED";
 
   const band = bandAt(hour);
   const next = nextBandChange(hour);
@@ -85,7 +83,7 @@ export default function Overview() {
   return (
     <div className="space-y-5">
       <PageHeader eyebrow={tr("Live operations")} title={tr("Energy performance")}
-        description={<>{tr("Active plan")} <span className="font-mono text-soft">{p.id}</span> · {tr("{name} scenario, released {when}.", { name: p.scenario.name, when: p.executedAt ? relTime(p.executedAt) : "—" })} {tr("Figures compare against the unoptimized baseline schedule.")}</>}
+        description={<>{tr(released ? "Active plan" : "Latest plan")} <span className="font-mono text-soft">{p.id}</span> · {tr(planStatusSentence(p.status), { name: tr(p.scenario.name), when: p.executedAt ? relTime(p.executedAt) : "—" })} {tr("Figures compare against the unoptimized baseline schedule.")}</>}
         actions={<><MockTag>{data.source === "mock" ? "Simulated telemetry" : "Planned load · no live telemetry"}</MockTag><Link to="/optimization"><Button variant="primary" icon={<ArrowRight className="h-4 w-4 rtl:-scale-x-100" />}>{tr("New optimization")}</Button></Link></>} />
 
       {/* ── hero instrument ─────────────────────────────────────────────── */}
@@ -103,11 +101,11 @@ export default function Overview() {
             <div className="mt-3 flex items-baseline gap-2">
               <span className="num text-[52px] font-semibold leading-none tracking-[-0.035em] text-ink"><CountUp value={load} format={(n) => fmt(n)} /></span>
               <span className="text-lg text-muted">kW</span>
-              <span className="ms-auto text-end text-[11px] leading-tight text-faint">{tr("of {kw} kW", { kw: fmt(INSTALLED_KW) })}<br />{tr("installed")}</span>
+              <span className="ms-auto text-end text-[11px] leading-tight text-faint">{tr("of {kw} kW", { kw: fmt(installedKw) })}<br />{tr("installed")}</span>
             </div>
             <div className="mt-4">
-              <Meter value={load} max={INSTALLED_KW} segments={32} label={tr("Plant load as share of installed capacity")} />
-              <div className="mt-1.5 flex justify-between font-mono text-[9.5px] text-faint"><span>0</span><span>25%</span><span>50%</span><span>75%</span><span>{fmt(INSTALLED_KW)}</span></div>
+              <Meter value={load} max={installedKw} segments={32} label={tr("Plant load as share of installed capacity")} />
+              <div className="mt-1.5 flex justify-between font-mono text-[9.5px] text-faint"><span>0</span><span>25%</span><span>50%</span><span>75%</span><span>{fmt(installedKw)}</span></div>
             </div>
             <div className="mt-4">
               <Spark values={trend} height={40} label={tr("Plant load over the last {n} samples", { n: trend.length })} />
@@ -200,7 +198,7 @@ export default function Overview() {
           <LoadProfile baseline={p.baseline.hourly} optimized={p.optimized.hourly} nowHour={hour} range={range === "24" ? [24, 48] : [0, 72]} height={392} />
         </Panel>
 
-        <Panel index="02" title={tr("Equipment status")} subtitle={tr("Derived from the released plan at the current plant hour")} pad={false}>
+        <Panel index="02" title={tr("Equipment status")} subtitle={tr(released ? "Derived from the released plan at the current plant hour" : "Planned state if this plan is released — at the current plant hour")} pad={false}>
           <div className="flex flex-wrap gap-1.5 px-5 pb-3 pt-3" aria-label={tr("Machines by state")}>
             {counts.map(({ s, n }) => <span key={s} className="flex items-center gap-1.5"><StateIndicator state={s} compact /><span className="num font-mono text-[11px] text-soft">×{n}</span></span>)}
           </div>
@@ -248,7 +246,7 @@ export default function Overview() {
                 <li key={x.id}>
                   <Link to={`/approvals?plan=${x.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border border-line bg-base/60 px-4 py-3 transition hover:border-lime/30 hover:bg-base">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-sm"><span className="font-mono text-xs text-muted">{x.id}</span><span className="truncate font-medium text-ink">{x.scenario.name}</span></div>
+                      <div className="flex items-center gap-2 text-sm"><span className="font-mono text-xs text-muted">{x.id}</span><span className="truncate font-medium text-ink">{tr(x.scenario.name)}</span></div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint"><StatusBadge status={x.status} /><span>{x.createdBy} · {relTime(x.createdAt)}</span></div>
                     </div>
                     <div className="text-end">

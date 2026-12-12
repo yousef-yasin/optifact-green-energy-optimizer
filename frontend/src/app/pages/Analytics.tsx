@@ -3,10 +3,10 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { Lightbulb, Table2 } from "lucide-react";
 import { tr } from "../i18n/core";
 import { useT } from "../i18n/I18nProvider";
-import { data } from "../data/service";
-import { MACHINES, PRODUCTS, ROUTINGS } from "../data/mock/dataset";
+import { data, type Reference } from "../data/service";
 import type { Band, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
+import { changeoverInsight, molderInsight } from "../lib/planInsights";
 import { BAND_SOLID, MACHINE_ORDER, SERIES, machineColor } from "../lib/colors";
 import { BAND_LABEL, deltaPct, fmt, hourLabel } from "../lib/format";
 import { ChartTooltip } from "../components/charts";
@@ -15,23 +15,29 @@ import { Button, Delta, ErrorState, PageHeader, PageSkeleton, Panel, Segmented, 
 type Range = "all" | "d1" | "d2" | "d3";
 const RANGES: Record<Range, [number, number]> = { all: [0, 72], d1: [0, 24], d2: [24, 48], d3: [48, 72] };
 
-function insights(p: Plan) {
+function insights(p: Plan, ref: Reference) {
   const b = p.baseline.kpis, o = p.optimized.kpis;
   const out: { title: string; body: string; tone: "lime" | "amber" }[] = [];
-  const legacy = o.machineKwh["IM-01"], servo = o.machineKwh["IM-02"];
-  out.push({ tone: "lime", title: tr("Servo-electric molder carries the load"), body: tr("IM-02 uses {servo} kWh vs {legacy} kWh on legacy IM-01. Per 1000 caps it needs 4.3 kWh against 7.6 kWh on IM-01.", { servo: fmt(servo), legacy: fmt(legacy) }) });
+  const molder = molderInsight(p, ref.routings);
+  if (molder) out.push({ tone: molder.servoLeads ? "lime" : "amber", title: tr(molder.servoLeads ? "Servo-electric molder carries the load" : "Legacy molder still uses more energy"), body: tr("IM-02 uses {servo} kWh vs {legacy} kWh on legacy IM-01. Per 1000 caps it needs {servoRate} kWh against {legacyRate} kWh on IM-01.", { servo: fmt(molder.servo), legacy: fmt(molder.legacy), servoRate: fmt(molder.servoRate, 1), legacyRate: fmt(molder.legacyRate, 1) }) });
+  const price = (band: Band) => ref.tariff.find((t) => t.band === band)?.price;
+  const pk = price("PEAK"), off = price("OFF_PEAK"), priceRatio = pk && off ? (pk / off).toFixed(1) : "–";
   const peakShift = b.peakKwh - o.peakKwh;
-  out.push({ tone: peakShift > 0 ? "lime" : "amber", title: peakShift > 0 ? tr("{kwh} kWh moved out of peak", { kwh: fmt(peakShift) }) : tr("Peak consumption increased"), body: tr("Peak-band share is {o}% (baseline {b}%). Peak energy costs {x}× off-peak in this tariff.", { o: o.peakSharePct.toFixed(1), b: b.peakSharePct.toFixed(1), x: (0.142 / 0.068).toFixed(1) }) });
+  out.push({ tone: peakShift > 0 ? "lime" : "amber", title: peakShift > 0 ? tr("{kwh} kWh moved out of peak", { kwh: fmt(peakShift) }) : tr("Peak consumption increased"), body: tr("Peak-band share is {o}% (baseline {b}%). Peak energy costs {x}× off-peak in this tariff.", { o: o.peakSharePct.toFixed(1), b: b.peakSharePct.toFixed(1), x: priceRatio }) });
   if (o.maxDemandKw > b.maxDemandKw) out.push({ tone: "amber", title: tr("Higher instantaneous demand"), body: tr("Compressing work into cheaper windows lifts maximum hourly demand to {kw} kW (+{d}). Raise the peak weight if demand charges apply.", { kw: fmt(o.maxDemandKw), d: fmt(o.maxDemandKw - b.maxDemandKw) }) });
-  out.push({ tone: "lime", title: tr("Fewer changeovers, less purge"), body: tr("{n} fewer mold/colour changes saves {kg} kg of purge resin over 72 h.", { n: b.changeovers - o.changeovers, kg: fmt(b.purgeKg - o.purgeKg) }) });
+  const co = changeoverInsight(p);
+  if (co?.improved) out.push({ tone: "lime", title: tr("Fewer changeovers, less purge"), body: tr("{n} fewer mold/colour changes saves {kg} kg of purge resin over 72 h.", { n: co.fewer, kg: fmt(co.purgeSavedKg) }) });
+  else if (co) out.push({ tone: "amber", title: tr("Changeovers or purge increased"), body: tr("Changeovers go from {b} to {o} and purge resin from {bk} kg to {ok} kg over 72 h.", { b: b.changeovers, o: o.changeovers, bk: fmt(b.purgeKg), ok: fmt(o.purgeKg) }) });
   const util = Object.entries(o.machineUtilPct).sort((a, c) => a[1] - c[1])[0];
-  out.push({ tone: "amber", title: tr("{id} is under-used", { id: util[0] }), body: tr("Only {pct}% utilization in the horizon — standby draw still adds {kw} kW whenever it is idle.", { pct: util[1].toFixed(0), kw: MACHINES.find((m) => m.id === util[0])?.standbyKw ?? "–" }) });
+  out.push({ tone: "amber", title: tr("{id} is under-used", { id: util[0] }), body: tr("Only {pct}% utilization in the horizon. Its rated standby draw is {kw} kW while idle.", { pct: util[1].toFixed(0), kw: ref.machines.find((m) => m.id === util[0])?.standbyKw ?? "–" }) });
   return out;
 }
 
 export default function Analytics() {
   useT();
   const plans = useAsync(() => data.listPlans());
+  const reference = useAsync(() => data.reference());
+  const ref = reference.data;
   const [planId, setPlanId] = useState<string>("");
   const plan = useAsync(() => (planId ? data.getPlan(planId) : data.activePlan()), [planId]);
   const [range, setRange] = useState<Range>("all");
@@ -54,13 +60,14 @@ export default function Analytics() {
     baseline: p.baseline.hourly.slice(d * 24, d * 24 + 24).reduce((s, h) => s + h.kw, 0),
     optimized: p.optimized.hourly.slice(d * 24, d * 24 + 24).reduce((s, h) => s + h.kw, 0),
   })) : [], [p]);
-  const intensity = useMemo(() => PRODUCTS.map((pr) => {
-    const rs = ROUTINGS.filter((r) => r.productId === pr.id && !r.machineId.startsWith("PK")).map((r) => ({ m: r.machineId, v: (r.runKw / r.rate) * 1000 }));
+  const intensity = useMemo(() => (ref?.products ?? []).map((pr) => {
+    const rs = ref!.routings.filter((r) => r.productId === pr.id && !r.machineId.startsWith("PK")).map((r) => ({ m: r.machineId, v: (r.runKw / r.rate) * 1000 }));
     return { id: pr.id, best: Math.min(...rs.map((x) => x.v)), worst: Math.max(...rs.map((x) => x.v)), bestM: rs.sort((x, y) => x.v - y.v)[0].m };
-  }), []);
+  }), [ref]);
 
   if (plan.error) return <ErrorState message={plan.error} empty={plan.empty} onRetry={plan.reload} />;
-  if (!p || !bands) return <PageSkeleton />;
+  if (reference.error) return <ErrorState message={reference.error} onRetry={reference.reload} />;
+  if (!p || !bands || !ref) return <PageSkeleton />;
   const sumB = Object.values(bands.baseline).reduce((s, x) => s + x, 0), sumO = Object.values(bands.optimized).reduce((s, x) => s + x, 0);
   const rangeKwh = series.reduce((s, r) => s + MACHINE_ORDER.reduce((t, m) => t + ((r as unknown as Record<string, number>)[m] ?? 0), 0), 0);
 
@@ -188,7 +195,7 @@ export default function Analytics() {
 
         <Panel index="05" title={tr("Insights")} subtitle={tr("Rule-based findings from the selected plan")}>
           <ul className="space-y-3">
-            {insights(p).map((i) => (
+            {insights(p, ref).map((i) => (
               <li key={i.title} className="flex gap-3">
                 <span className={cx("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg", i.tone === "lime" ? "bg-lime/10 text-lime" : "bg-amber/10 text-amber")}><Lightbulb className="h-3.5 w-3.5" /></span>
                 <div><div className="text-sm text-ink">{i.title}</div><div className="mt-0.5 text-xs leading-relaxed text-muted">{i.body}</div></div>

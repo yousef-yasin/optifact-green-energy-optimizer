@@ -62,7 +62,7 @@ function ReportDoc({ p }: { p: Plan }) {
         </table>
       </section>
       <section className="mt-8 grid gap-8 md:grid-cols-2">
-        <div><h3 className="mb-3 text-sm font-semibold">{tr("Rationale")}</h3><ul className="space-y-2 text-sm leading-relaxed text-soft">{p.explanation.map((t, i) => <li key={i} className="flex gap-2"><span className="text-lime">—</span>{t}</li>)}</ul></div>
+        <div><h3 className="mb-3 text-sm font-semibold">{tr("Rationale")}</h3><ul lang="en" dir="ltr" className="space-y-2 text-sm leading-relaxed text-soft">{p.explanation.map((t, i) => <li key={i} className="flex gap-2"><span className="text-lime">—</span>{t}</li>)}</ul></div>
         <div>
           <h3 className="mb-3 text-sm font-semibold">{tr("Validation & governance")}</h3>
           <ul className="space-y-1.5 text-sm">{p.validation.map((c) => <li key={c.id} className="flex justify-between gap-3"><span className="text-soft">{tr(c.name)}</span><span className={c.passed ? "text-good" : "text-bad"}>{tr(c.passed ? "Pass" : "Fail")}</span></li>)}</ul>

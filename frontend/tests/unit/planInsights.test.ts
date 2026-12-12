@@ -39,7 +39,7 @@ const detail = (solver: ApiPlan["solver"] = REAL.solver as ApiPlan["solver"]): P
 });
 
 test("adapter maps objective, best bound, gap and branches from the real CP-SAT result", () => {
-  const p = toPlan(detail(), mission);
+  const p = toPlan(detail(), mission, 15);
   assert.equal(p.solver.status, "FEASIBLE");
   assert.equal(p.solver.objective, 17182452);
   assert.equal(p.solver.bound, 11755640);
@@ -50,13 +50,17 @@ test("adapter maps objective, best bound, gap and branches from the real CP-SAT 
 });
 
 test("reviewer-modified plans (no solver run) carry no bound, gap or branches", () => {
-  const p = toPlan(detail(null), mission);
+  const edited = detail(); edited.plan.kind = "MODIFIED"; // the backend copies the parent's solver record onto it
+  const p = toPlan(edited, mission, 15);
   assert.deepEqual([p.solver.objective, p.solver.bound, p.solver.gapPct, p.solver.branches], [null, null, null, null]);
-  assert.equal(solverQuality(p.solver), "feasible_unbounded");
+  assert.equal(p.solver.status, "NOT_RUN");
+  assert.equal(solverQuality(p.solver), "not_run");
+  edited.plan.solver = { ...edited.plan.solver!, status: "OPTIMAL", gap_pct: 0 };
+  assert.equal(solverQuality(toPlan(edited, mission, 15).solver), "not_run", "never inherits 'proven optimal'");
 });
 
 test("FEASIBLE is never presented as optimal; the gap is surfaced", () => {
-  const p = toPlan(detail(), mission);
+  const p = toPlan(detail(), mission, 15);
   const q = solverQuality(p.solver);
   assert.equal(q, "feasible_gap");
   assert.match(SOLVER_QUALITY_COPY[q].title, /not proven optimal/);
@@ -66,12 +70,12 @@ test("FEASIBLE is never presented as optimal; the gap is surfaced", () => {
 });
 
 test("trade-offs: exactly peak hourly demand 268→277 kW and makespan 61→70 h for the real plan", () => {
-  const t = tradeOffs(toPlan(detail(), mission));
+  const t = tradeOffs(toPlan(detail(), mission, 15));
   assert.deepEqual(t.map((x) => [x.key, x.baseline, x.optimized, x.unit]), [["maxDemandKw", 268, 277, "kW"], ["makespanH", 61, 70, "h"]]);
 });
 
 test("trade-offs: none when every metric improves or holds; 'up' metrics count drops as worse", () => {
-  const same = toPlan(detail(), mission);
+  const same = toPlan(detail(), mission, 15);
   assert.deepEqual(tradeOffs({ ...same, optimized: same.baseline }), []);
   const fewerOnTime = { ...same, optimized: { ...same.optimized, kpis: { ...same.optimized.kpis, ordersOnTime: 13, maxDemandKw: 268, makespanH: 61 } } };
   assert.deepEqual(tradeOffs(fewerOnTime).map((x) => x.key), ["ordersOnTime"]);

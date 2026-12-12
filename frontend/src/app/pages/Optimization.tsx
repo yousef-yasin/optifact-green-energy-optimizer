@@ -140,7 +140,7 @@ export default function Optimization() {
                     <div className="mb-3 overflow-x-auto"><Lifecycle status={result.status} /></div>
                     <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm text-soft">{result.id}</span><StatusBadge status={result.status} /><Badge>v{result.version}</Badge></div>
                     <h2 className="mt-1.5 text-lg font-semibold">{tr(result.scenario.name)}</h2>
-                    <p className="mt-0.5 text-xs text-muted">{result.solver.engine} · {result.solver.status}{result.solver.gapPct != null && ` · ${tr("gap {gap}%", { gap: fmt(result.solver.gapPct, 1) })}`} · {result.solver.wallTimeS.toFixed(1)} s{result.solver.branches != null && ` · ${tr("{n} branches", { n: fmt(result.solver.branches) })}`}</p>
+                    <p className="mt-0.5 text-xs text-muted">{result.solver.status === "NOT_RUN" ? tr("Edited by a reviewer — no solver result") : <>{result.solver.engine} · {result.solver.status}{result.solver.gapPct != null && ` · ${tr("gap {gap}%", { gap: fmt(result.solver.gapPct, 1) })}`} · {result.solver.wallTimeS.toFixed(1)} s{result.solver.branches != null && ` · ${tr("{n} branches", { n: fmt(result.solver.branches) })}`}</>}</p>
                   </div>
                   <div className="flex flex-wrap gap-6">
                     {[

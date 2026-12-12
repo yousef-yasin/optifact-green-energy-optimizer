@@ -1,6 +1,6 @@
 // Browser E2E suite: drives real headless Chrome over the DevTools protocol (no extra deps)
-// against the production build served by `vite preview`.
-//   npm run build && npm run test:e2e
+// against the mock-data production build served by `vite preview`.
+//   npm run build:mock && npm run test:e2e
 // Env: CHROME_PATH (auto-detected on Windows/macOS/Linux), E2E_BASE_URL (skip preview server),
 //      E2E_OUT (screenshots/downloads dir, default: OS temp).
 import { spawn } from "node:child_process";
@@ -25,9 +25,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const children = [];
 let BASE = process.env.E2E_BASE_URL;
 if (!BASE) {
-  if (!fs.existsSync(path.join(root, "dist", "index.html"))) { console.error("dist/ missing — run `npm run build` first"); process.exit(2); }
+  if (!fs.existsSync(path.join(root, "dist-mock", "index.html"))) { console.error("dist-mock/ missing — run `npm run build:mock` first"); process.exit(2); }
   const port = 4179;
-  children.push(spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "preview", "--port", String(port), "--strictPort"], { cwd: root, stdio: "ignore" }));
+  children.push(spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "preview", "--outDir", "dist-mock", "--port", String(port), "--strictPort"], { cwd: root, stdio: "ignore" }));
   BASE = `http://localhost:${port}`;
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* starting */ } await sleep(250); }
 }

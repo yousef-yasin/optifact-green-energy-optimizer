@@ -21,6 +21,7 @@ frontend/node_modules/
 
 # --- Build outputs ---
 frontend/dist/
+frontend/dist-mock/
 *.tsbuildinfo
 
 # --- Caches ---

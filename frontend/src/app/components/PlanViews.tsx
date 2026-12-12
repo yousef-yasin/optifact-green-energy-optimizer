@@ -98,10 +98,10 @@ export function SolverDetails({ plan }: { plan: Plan }) {
         <div className={cx("text-[13px] font-medium", q === "optimal" ? "text-good" : "text-amber")}>{tr(copy.title)}</div>
         <p className="mt-1 text-xs leading-relaxed text-soft">{tr(copy.body, { gap: s.gapPct != null ? fmt(s.gapPct, 1) : "" })}</p>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+      {q !== "not_run" && <><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
         {items.map(([k, v]) => <div key={k}><dt className="text-faint">{k}</dt><dd className="num mt-0.5 font-mono text-ink">{v}</dd></div>)}
       </dl>
-      <p className="mt-2.5 text-[11px] text-faint">{tr("Lower objective is better. It combines the weighted cost, energy, waste and peak terms in the solver's internal units.")}</p>
+      <p className="mt-2.5 text-[11px] text-faint">{tr("Lower objective is better. It combines the weighted cost, energy, waste and peak terms in the solver's internal units.")}</p></>}
     </div>
   );
 }

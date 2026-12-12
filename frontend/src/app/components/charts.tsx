@@ -69,7 +69,7 @@ function NowLabel({ viewBox }: { viewBox?: { x: number; y: number } }) {
   return (
     <g transform={`translate(${viewBox.x},${viewBox.y})`} pointerEvents="none">
       <rect x={-16} y={-2} width={32} height={15} rx={7.5} fill="#c6f432" />
-      <text x={0} y={9} textAnchor="middle" fontSize={9.5} fontFamily="JetBrains Mono, monospace" fontWeight={600} fill="#10160a">NOW</text>
+      <text x={0} y={9} textAnchor="middle" fontSize={9.5} fontFamily="JetBrains Mono, monospace" fontWeight={600} fill="#10160a">{tr("NOW")}</text>
     </g>
   );
 }
@@ -99,7 +99,7 @@ export function LoadProfile({ baseline, optimized, height = 280, nowHour, range 
           </defs>
           {spans.map((s) => (
             <ReferenceArea key={s.x1} x1={s.x1} x2={s.x2} fill={BAND_FILL[s.band]} strokeOpacity={0} ifOverflow="hidden"
-              label={s.band === "PEAK" && s.x2 - s.x1 >= 3 ? { value: "PEAK", position: "insideTop", fill: "#f2a93b", fontSize: 9, fontFamily: "JetBrains Mono, monospace", letterSpacing: 1.5, offset: -16 } : undefined} />
+              label={s.band === "PEAK" && s.x2 - s.x1 >= 3 ? { value: tr("PEAK"), position: "insideTop", fill: "#f2a93b", fontSize: 9, fontFamily: "JetBrains Mono, monospace", letterSpacing: 1.5, offset: -16 } : undefined} />
           ))}
           <CartesianGrid vertical={false} />
           <XAxis dataKey="hour" type="number" domain={[a, b]} tickLine={false} axisLine={{ stroke: "#2e342e" }} interval="preserveStartEnd" tickMargin={8}

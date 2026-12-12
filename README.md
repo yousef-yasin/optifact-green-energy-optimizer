@@ -13,11 +13,23 @@ backend\.venv\Scripts\python.exe scripts\generate_demo_dataset.py
 cd frontend; npm install; npm run build; cd ..
 cd backend; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
-Open http://127.0.0.1:8010 (backend serves the built UI). Dev UI: `cd frontend; npm run dev` → http://localhost:5173.
+Open http://127.0.0.1:8010 (backend serves the built UI). Dev UI: `cd frontend; npm run dev:api` → http://localhost:5173.
+
+**Data source.** The build command decides where the UI gets its data; API errors are shown, never replaced by mock data.
+
+| Command (in `frontend/`) | Data | Output |
+| --- | --- | --- |
+| `npm run build` | Real backend API | `dist/`, served by the backend |
+| `npm run build:mock` | Synthetic in-browser demo | `dist-mock/`, for the browser tests |
+| `npm run dev:api` | Real backend API | dev server |
+| `npm run dev` | Synthetic in-browser demo, unless `VITE_DATA_SOURCE=api` is set | dev server |
+
 
 - Full scripted demo (needs running API): `backend\.venv\Scripts\python.exe scripts\run_demo.py`
 - Tests (install dev deps once: `backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt`):
-  `backend\.venv\Scripts\python.exe -m pytest` (from repo root)
+  `backend\.venv\Scripts\python.exe -m pytest` (from repo root; uses a temporary database and runs real CP-SAT solves, so it takes several minutes)
+- Frontend tests: `cd frontend; npm run typecheck; npm test`
+- Settings: copy `.env.example` to `.env` only if you need to change a default.
 - API docs: http://127.0.0.1:8010/docs
 - API contract (OpenAPI + JSON Schemas, generated from `backend/app/schemas.py`): see [`contracts/README.md`](contracts/README.md).
   Regenerate with `backend\.venv\Scripts\python.exe scripts\export_contracts.py`, verify with `--check`.

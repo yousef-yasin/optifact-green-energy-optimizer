@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev:api": "vite --mode api",
+    "build": "tsc -b && vite build --mode api",
+    "build:mock": "tsc -b && vite build --mode mock --outDir dist-mock",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "node scripts/test-unit.mjs",

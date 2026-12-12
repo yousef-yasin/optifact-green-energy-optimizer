@@ -15,7 +15,7 @@ const kpis = (cost: number, kwh: number): Kpis => ({
 });
 const plan = (id: string, kind: ApiPlan["kind"], status: string, cost: number): ApiPlan => ({
   id, mission_id: "MSN-1", kind, version: 1, parent_id: null, status, assignment: {},
-  schedule: { operations: [{ op_id: "SO-1/FORM", order_id: "SO-1", product_id: "P1", stage: "FORMING", machine_id: "IM-01", start: 0, end: 2, duration: 2, quantity: 100, run_kw: 50, kwh: 100, scrap_kg: 1, due: 10, release: 0 }], changeovers: [] },
+  schedule: { operations: [{ op_id: "SO-1/FORM", order_id: "SO-1", product_id: "P1", stage: "FORMING", machine_id: "IM-01", start: 0, end: 8, duration: 8, quantity: 100, run_kw: 50, kwh: 100, scrap_kg: 1, due: 40, release: 0 }], changeovers: [] },
   kpis: kpis(cost, 100), validation: { passed: true, summary: "ok", checks: [{ id: "cap", name: "Capacity", passed: true, checked: 3, violations: [], violation_count: 0 }] },
   solver: { engine: "OR-Tools CP-SAT", status: "OPTIMAL", has_solution: true, objective_value: 1, best_bound: 1, gap_pct: 0, wall_time_s: 1.5, build_time_s: 0.1, time_limit_s: 30, workers: 8, num_variables: 1, num_constraints: 1, num_branches: 42, hint_used: false },
   explanation: { text: "Shifted load off peak.\nSaved 10 JOD.", source: "llm", model: "qwen3:4b", comparison: null, changes: [] }, created_at: "2026-12-11T10:00:00",
@@ -36,6 +36,7 @@ function fakeClient(over: Partial<ApiClient> = {}): ApiClient & { calls: string[
     missions: rec("missions", [mission]),
     mission: rec("mission", { ...mission, plans: [{ id: "PLN-1", kind: "BASELINE", version: 1, status: "BASELINE", parent_id: null, validation_passed: true }, { id: "PLN-2", kind: "OPTIMIZED", version: 1, status: "PENDING_APPROVAL", parent_id: "PLN-1", validation_passed: true }], active_plan_id: "PLN-2", baseline_plan_id: "PLN-1" }),
     plan: rec("plan", detail),
+    dataset: rec("dataset", { info: { slot_minutes: 15 } } as never),
     audit: rec("audit", [{ id: 7, ts: "2026-12-11T10:00:00", actor: "planner", event: "MISSION_CREATED", entity_type: "mission", entity_id: "MSN-1", details: { name: "Balanced" } }]),
     ...over,
     calls,
@@ -140,7 +141,7 @@ test("decide MODIFY sends backend modification shape and loads the new plan", as
 test("audit maps backend records", async () => {
   const svc = createApiService({ client: fakeClient() });
   const a = await svc.audit();
-  assert.deepEqual(a[0], { id: "7", ts: "2026-12-11T10:00:00", actor: "planner", event: "MISSION_CREATED", entity: "MSN-1", detail: "Balanced" });
+  assert.deepEqual(a[0], { id: "7", ts: "2026-12-11T10:00:00Z", actor: "planner", event: "MISSION_CREATED", entity: "MSN-1", detail: "Balanced" });
 });
 
 test("api client req(): real fetch path throws ApiError with backend detail", async () => {

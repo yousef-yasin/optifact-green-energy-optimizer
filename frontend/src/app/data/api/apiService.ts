@@ -56,6 +56,9 @@ export function toScenario(m: Mission): ScenarioConfig {
   };
 }
 
+/** Backend timestamps are naive UTC (contract: `UtcTimestamp`); without a zone, `new Date()` would read them as local time. */
+export const utcIso = (ts: string): string => (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(ts) ? ts : `${ts}Z`);
+
 const mapKpis = (k: ApiKpis): Kpis => ({
   totalKwh: k.total_kwh, costJod: k.electricity_cost_jod, peakKwh: k.peak_kwh, peakSharePct: k.peak_share_pct,
   maxDemandKw: k.max_demand_kw, wasteKg: k.waste_kg, scrapKg: k.scrap_kg, purgeKg: k.purge_kg,
@@ -64,10 +67,10 @@ const mapKpis = (k: ApiKpis): Kpis => ({
   machineKwh: k.machine_kwh ?? {}, machineUtilPct: k.machine_utilization_pct ?? {},
 });
 
-/** Spread each operation's energy evenly over the hours it covers (derived from the real schedule). */
-function hourlyByMachine(ops: ScheduledOp[], hours: number): Record<string, number>[] {
+/** Spread the energy of each operation and changeover evenly over the hours it covers, so machines add up to the plant profile. */
+function hourlyByMachine(items: { machineId: string; start: number; end: number; kwh: number }[], hours: number): Record<string, number>[] {
   const out: Record<string, number>[] = Array.from({ length: hours }, () => ({}));
-  for (const o of ops) {
+  for (const o of items) {
     const dur = o.end - o.start;
     if (dur <= 0) continue;
     const kw = o.kwh / dur;
@@ -79,16 +82,18 @@ function hourlyByMachine(ops: ScheduledOp[], hours: number): Record<string, numb
   return out;
 }
 
-export function toSchedule(p: ApiPlan): Schedule {
+/** Schedule positions are integer slots in the contract (`slotMinutes` each); the UI works in hours from horizon start. */
+export function toSchedule(p: ApiPlan, slotMinutes: number): Schedule {
+  const toH = (slot: number) => (slot * slotMinutes) / 60;
   const ops: ScheduledOp[] = p.schedule.operations.map((o) => ({
     opId: o.op_id, orderId: o.order_id, productId: o.product_id, machineId: o.machine_id, stage: o.stage,
-    start: o.start, end: o.end, qty: o.quantity, kwh: o.kwh, scrapKg: o.scrap_kg,
+    start: toH(o.start), end: toH(o.end), qty: o.quantity, kwh: o.kwh, scrapKg: o.scrap_kg,
   }));
   const changeovers: Changeover[] = p.schedule.changeovers.map((c) => ({
-    machineId: c.machine_id, from: c.from_product_id, to: c.to_product_id, start: c.start, end: c.end, purgeKg: c.purge_kg, kwh: c.kwh,
+    machineId: c.machine_id, from: c.from_product_id, to: c.to_product_id, start: toH(c.start), end: toH(c.end), purgeKg: c.purge_kg, kwh: c.kwh,
   }));
   const profile = p.kpis.hourly_profile ?? [];
-  const byMachine = hourlyByMachine(ops, profile.length);
+  const byMachine = hourlyByMachine([...ops, ...changeovers], profile.length);
   // hourly_profile is kWh per 1-hour slot, i.e. average kW over that hour.
   const hourly: HourPoint[] = profile.map((h, i) => ({ hour: h.hour, band: h.band as Band, price: h.price, kw: h.kwh, byMachine: byMachine[i] ?? {} }));
   return { ops, changeovers, hourly, kpis: mapKpis(p.kpis), lateOrders: (p.kpis.late_orders ?? []).map((l) => l.order_id) };
@@ -104,25 +109,27 @@ const splitExplanation = (text: string | undefined | null): string[] =>
 
 const planStatus = (s: string): PlanStatus => (PLAN_STATUSES.includes(s as PlanStatus) ? (s as PlanStatus) : "INVALID");
 
-export function toPlan(d: PlanDetail, mission: Mission): Plan {
+export function toPlan(d: PlanDetail, mission: Mission, slotMinutes: number): Plan {
   const p = d.plan;
-  const optimized = toSchedule(p);
-  const baseline = d.baseline ? toSchedule(d.baseline) : optimized;
+  // The backend copies the parent's solver record onto reviewer-modified plans; those figures do not describe the edited schedule.
+  const solver = p.kind === "MODIFIED" ? null : p.solver;
+  const optimized = toSchedule(p, slotMinutes);
+  const baseline = d.baseline ? toSchedule(d.baseline, slotMinutes) : optimized;
   const decisions: Decision[] = d.decisions.map((x) => ({
-    action: x.action as Decision["action"], reviewer: x.reviewer, comment: x.comment, at: x.created_at, outcome: x.outcome,
+    action: x.action as Decision["action"], reviewer: x.reviewer, comment: x.comment, at: utcIso(x.created_at), outcome: x.outcome,
   }));
   const explanation = splitExplanation(p.explanation?.text);
   if (p.explanation?.source) explanation.push(`Narrative source: ${p.explanation.source}${p.explanation.model ? ` (${p.explanation.model})` : ""}.`);
   return {
-    id: p.id, version: p.version, createdAt: p.created_at, createdBy: mission.created_by, status: planStatus(p.status),
+    id: p.id, version: p.version, createdAt: utcIso(p.created_at), createdBy: mission.created_by, status: planStatus(p.status),
     scenario: toScenario(mission), baseline, optimized, validation: mapValidation(p), explanation, decisions,
-    executedAt: d.execution?.created_at ?? null,
+    executedAt: d.execution ? utcIso(d.execution.created_at) : null,
     solver: {
-      engine: p.solver?.engine ?? "OR-Tools CP-SAT",
-      status: (p.solver?.status === "OPTIMAL" ? "OPTIMAL" : "FEASIBLE"),
-      wallTimeS: p.solver?.wall_time_s ?? 0, branches: p.solver?.num_branches ?? null,
-      objective: p.solver?.objective_value ?? null, bound: p.solver?.best_bound ?? null, gapPct: p.solver?.gap_pct ?? null,
-      note: p.solver ? `Backend solver status ${p.solver.status}${p.solver.gap_pct != null ? `, gap ${p.solver.gap_pct.toFixed(2)}%` : ""}.`
+      engine: solver?.engine ?? "Reviewer modification",
+      status: !solver ? "NOT_RUN" : solver.status === "OPTIMAL" ? "OPTIMAL" : "FEASIBLE",
+      wallTimeS: solver?.wall_time_s ?? 0, branches: solver?.num_branches ?? null,
+      objective: solver?.objective_value ?? null, bound: solver?.best_bound ?? null, gapPct: solver?.gap_pct ?? null,
+      note: solver ? `Backend solver status ${solver.status}${solver.gap_pct != null ? `, gap ${solver.gap_pct.toFixed(2)}%` : ""}.`
         : "Plan produced by reviewer modification (no new solver run).",
     },
   };
@@ -159,9 +166,21 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
     if (!m) { m = await client.mission(id); missionCache.set(id, m); }
     return m;
   };
+  // Reviewed missions run on their own dataset snapshot, so the slot length is looked up per dataset.
+  const slotCache = new Map<string, Promise<number>>();
+  const slotMinutes = (id: string): Promise<number> => {
+    let p = slotCache.get(id);
+    if (!p) {
+      p = client.dataset(id).then((d) => d.info.slot_minutes);
+      p.catch(() => slotCache.delete(id)); // let a retry ask the server again
+      slotCache.set(id, p);
+    }
+    return p;
+  };
   const getPlan = async (id: string): Promise<Plan> => {
     const d = await client.plan(id);
-    return toPlan(d, await mission(d.plan.mission_id));
+    const m = await mission(d.plan.mission_id);
+    return toPlan(d, m, await slotMinutes(m.dataset_id));
   };
 
   /** Every non-baseline plan across all missions, newest first. */
@@ -186,7 +205,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
   return {
     source: "api",
     persistence: () => null,
-    resetDemo: async () => { await client.resetDemo(); missionCache.clear(); },
+    resetDemo: async () => { await client.resetDemo(); missionCache.clear(); slotCache.clear(); },
     reference: async (): Promise<Reference> => {
       const [ds, agents] = await Promise.all([client.dataset(datasetId), client.agents()]);
       const i = ds.info;
@@ -258,7 +277,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
     },
     execute: async (id, actor) => { await client.execute(id, actor); return getPlan(id); },
     audit: async (): Promise<AuditEvent[]> => (await client.audit()).map((a) => ({
-      id: String(a.id), ts: a.ts, actor: a.actor, event: a.event, entity: a.entity_id, detail: detailText(a.details),
+      id: String(a.id), ts: utcIso(a.ts), actor: a.actor, event: a.event, entity: a.entity_id, detail: detailText(a.details),
     })),
     reports: async (): Promise<ReportMeta[]> => (await allPlans()).filter((p) => p.status !== "INVALID").map((p) => ({
       id: `RPT-${p.id}`, planId: p.id, title: `${p.scenario.name} — optimization report`, createdAt: p.createdAt, status: p.status, author: p.createdBy,

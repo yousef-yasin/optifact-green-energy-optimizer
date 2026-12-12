@@ -6,6 +6,8 @@ import { AR } from "../../src/app/i18n/ar";
 import { LANG_KEY, applyDocument, dirOf, getLang, loadLang, saveLang, setCurrentLang, translate, tr } from "../../src/app/i18n/core";
 import { memoryKV } from "../../src/app/data/storage";
 import { BAND_LABEL, relTime } from "../../src/app/lib/format";
+import { FAMILY_LABEL } from "../../src/app/lib/colors";
+import { SOLVER_QUALITY_COPY } from "../../src/app/lib/planInsights";
 import { PRESETS } from "../../src/app/data/presets";
 import { FEASIBLE_NOTE, ORIGINAL_EXPLANATION_NOTE, increasedTradeoffs, solverMetrics } from "../../src/lib/resultPresentation";
 import { AGENTS, DOWNTIMES, SITE } from "../../src/app/data/mock/dataset";
@@ -129,6 +131,7 @@ test("data-driven labels (nav, statuses, presets, agents, checks, notices) are t
     "Independent Validation Agent", "Decision Explanation Agent", "Human Approval Controller",
     "Every operation scheduled exactly once", "No overlapping jobs / changeovers on any machine", "Material inventory and delivery timing",
     "No plans yet — run an optimization to create the first plan.",
+    ...Object.values(FAMILY_LABEL), ...Object.values(SOLVER_QUALITY_COPY).flatMap((c) => [c.title, c.body]),
     // saved-result viewer: labels and notes translated at render time
     ...solverMetrics().flatMap((m) => [m.label, m.value]),
     ...increasedTradeoffs({ hourlyDemandKw: 0, makespanHours: 0 }, { hourlyDemandKw: 1, makespanHours: 1 }).map((r) => r.label),

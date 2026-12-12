@@ -4,7 +4,7 @@
  * Every page talks only to `data` (below) through this interface. It is backed
  * by `mockService` (synthetic data + client-side demo scheduler) by default, or
  * by `apiService` (real HTTP to the FastAPI backend via src/lib/api.ts) when
- * built/served with VITE_DATA_SOURCE=api.
+ * built with `npm run build` / served with `npm run dev:api` (VITE_DATA_SOURCE=api).
  */
 import type {
   AgentStep, AuditEvent, DecisionAction, Downtime, Machine, Material, Order, Plan, PlanSummary, Product,

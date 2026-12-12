@@ -56,10 +56,10 @@ export interface Plan {
   /**
    * Solver result. `objective`, `bound` and `gapPct` come straight from CP-SAT (lower objective is better; `bound` is the best proven
    * lower bound). They are null when the source has no proven bound (mock heuristic, reviewer-modified plans). `branches` is the
-   * CP-SAT branch count (null for the mock heuristic, which does not branch).
+   * CP-SAT branch count (null for the mock heuristic, which does not branch). NOT_RUN = edited by a reviewer, no solver result applies.
    */
   solver: {
-    engine: string; status: "OPTIMAL" | "FEASIBLE"; wallTimeS: number; note: string;
+    engine: string; status: "OPTIMAL" | "FEASIBLE" | "NOT_RUN"; wallTimeS: number; note: string;
     branches: number | null; objective: number | null; bound: number | null; gapPct: number | null;
   };
   decisions: Decision[]; executedAt: string | null;

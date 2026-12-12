@@ -1,6 +1,7 @@
 import type { Kpis, Plan } from "../data/types";
 import { deltaPct, fmt } from "../lib/format";
 import { CheckIcon, Delta, cx } from "./ui";
+import { ArabicCheckLabel } from "./ResultEvidence";
 
 type Row = { label: string; unit: string; get: (k: Kpis) => number; d?: number; good: "down" | "up"; abs?: boolean };
 export const COMPARE_ROWS: Row[] = [
@@ -61,6 +62,7 @@ export function ValidationList({ plan }: { plan: Plan }) {
             <CheckIcon ok={c.passed} />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-ink">{c.name}</div>
+              <ArabicCheckLabel id={c.id} />
               {c.note && <div className={cx("text-xs", c.passed ? "text-muted" : "text-bad")}>{c.note}</div>}
             </div>
             <span className="num font-mono text-[11px] text-faint">{c.checked}</span>

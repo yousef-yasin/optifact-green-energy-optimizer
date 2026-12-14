@@ -640,6 +640,10 @@ export const AR: Record<string, string> = {
   "Plant data could not be loaded, so other eligible machines cannot be listed.": "تعذّر تحميل بيانات المصنع، لذا لا يمكن عرض الآلات المؤهلة الأخرى.",
   "Until you change this name, the connected plant’s name is shown.": "يُعرض اسم المصنع المتصل إلى أن تغيّر هذا الاسم.",
 
+  "This version breaks hard constraints, so these figures cannot be achieved. They are shown only to explain the edit.": "تنتهك هذه النسخة قيودًا صارمة، لذا لا يمكن تحقيق هذه الأرقام. وهي معروضة فقط لتوضيح أثر التعديل.",
+  "Agent results": "نتائج الوكلاء",
+  "What each agent reported in this run": "ما أبلغ عنه كل وكيل في هذا التشغيل",
+
   // ── short labels, change direction ───────────────────────────────────
   "72 h": "72 ساعة",
   "FRM": "تشكيل",

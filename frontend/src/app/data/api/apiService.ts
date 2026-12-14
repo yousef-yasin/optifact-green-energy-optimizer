@@ -121,7 +121,12 @@ export function toPlan(d: PlanDetail, mission: Mission, slotMinutes: number): Pl
     action: x.action as Decision["action"], reviewer: x.reviewer, comment: x.comment, at: utcIso(x.created_at), outcome: x.outcome,
   }));
   const explanation = splitExplanation(p.explanation?.text);
-  if (p.explanation?.source) explanation.push(`Narrative source: ${p.explanation.source}${p.explanation.model ? ` (${p.explanation.model})` : ""}.`);
+  if (p.explanation?.source) {
+    const { source, model, llm_detail: why } = p.explanation;
+    // a narrative written without the language model says why, so a fallback is never mistaken for AI output
+    const note = source !== "llm" && why ? ` — ${why.replace(/\.$/, "")}` : model ? ` (${model})` : "";
+    explanation.push(`Narrative source: ${source}${note}.`);
+  }
   return {
     id: p.id, version: p.version, createdAt: utcIso(p.created_at), createdBy: mission.created_by, status: planStatus(p.status),
     scenario: toScenario(mission), baseline, optimized, validation: mapValidation(p), explanation, decisions,

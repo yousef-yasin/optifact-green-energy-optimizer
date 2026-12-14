@@ -82,6 +82,11 @@ def _next_seq(mission_id: str) -> int:
         return (s.scalar(select(func.max(AgentRun.seq)).where(AgentRun.mission_id == mission_id)) or 0) + 1
 
 
+def _decided_plan(s, mission_id: str) -> Plan | None:  # noqa: ANN001
+    """The approved or released plan of a mission. Once it exists, no other draft may be reopened."""
+    return s.scalar(select(Plan).where(Plan.mission_id == mission_id, Plan.status.in_(["APPROVED", "EXECUTED"])))
+
+
 def _load_context(s, plan_id: str):  # noqa: ANN001
     plan = s.get(Plan, plan_id)
     if plan is None:
@@ -130,8 +135,10 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
             latest = s.scalar(select(func.max(Plan.version)).where(Plan.mission_id == plan.mission_id,
                                                                     Plan.kind != "BASELINE",
                                                                     Plan.status != "INVALID"))
-            allowed = plan.status == "PENDING_APPROVAL" or (action == "MODIFY" and plan.status == "INVALID")
-            return {"plan_status": plan.status, "validation_passed": bool(plan.validation.get("passed")),
+            decided = _decided_plan(s, plan.mission_id)
+            allowed = plan.status == "PENDING_APPROVAL" or (action == "MODIFY" and plan.status == "INVALID"
+                                                            and decided is None)
+            return {"plan_status": plan.status, "already_decided_plan": decided.id if decided else None, "validation_passed": bool(plan.validation.get("passed")),
                     "is_latest_version": plan.version == latest or plan.status == "INVALID",
                     "decision_allowed": allowed}
 
@@ -141,7 +148,9 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
             audit(s, reviewer, "DECISION_REFUSED", "plan", plan_id, {"action": action, **g})
             s.commit()
         return AgentOutcome(status=AgentStatus.FAILED, output={"http_code": 409, **g},
-                            summary=f"{action} refused: plan status is {g['plan_status']}")
+                            summary=f"{action} refused: plan status is {g['plan_status']}"
+                                    + (f" and plan {g['already_decided_plan']} of this mission is already decided"
+                                       if g["already_decided_plan"] else ""))
     if action == "APPROVE" and not g["validation_passed"]:
         with SessionLocal() as s:
             audit(s, reviewer, "DECISION_REFUSED", "plan", plan_id, {"action": action, "reason": "validation failed"})
@@ -221,13 +230,14 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
                      lambda r: {"passed": r["passed"], "summary": r["summary"],
                                 "failed": [c["name"] for c in r["checks"] if not c["passed"]]})
     ev["validation"] = val
-    cmp = compare(baseline_kpis, kpis) if baseline_kpis else None
+    # an invalid plan may, for example, run past the horizon and so look cheaper: never compare it with the baseline
+    cmp = compare(baseline_kpis, kpis) if baseline_kpis and val["passed"] else None
     expl = {"text": (f"Human-modified plan (derived from version {parent_version}) by {reviewer}. "
                      f"Re-validated independently: {val['summary']}. "
                      + ("" if val["passed"] else "It violates hard constraints and cannot be approved. ")
                      + (f"Versus baseline: {kpis['total_kwh']:.1f} kWh vs {baseline_kpis['total_kwh']:.1f} kWh, "
                         f"{kpis['electricity_cost_jod']:.2f} JOD vs {baseline_kpis['electricity_cost_jod']:.2f} JOD."
-                        if baseline_kpis else "")),
+                        if cmp else "")),
             "source": "deterministic", "comparison": cmp, "changes": mod["applied"]}
 
     def persist() -> dict[str, Any]:
@@ -236,6 +246,8 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
                                .values(status=g["plan_status"]))
             if locked.rowcount != 1:
                 raise ApprovalError("Plan changed during modification; reload before deciding", 409)
+            if _decided_plan(s, mission_id):  # checked again now that this transaction holds the write lock
+                raise ApprovalError("Another plan of this mission was decided meanwhile; reload", 409)
             parent = s.get(Plan, plan_id)
             mission = s.get(Mission, parent.mission_id)
             new_status = "PENDING_APPROVAL" if val["passed"] else "INVALID"
@@ -302,6 +314,8 @@ def execute(plan_id: str, actor: str) -> dict[str, Any]:
                     if changed.rowcount != 1:
                         raise ApprovalError("Plan is no longer approved for execution", 409)
                     p = s.get(Plan, plan_id)
+                    if s.scalar(select(Execution).where(Execution.mission_id == p.mission_id)):
+                        raise ApprovalError("This mission has already been released once", 409)
                     m = s.get(Mission, p.mission_id)
                     base = s.scalar(select(Plan).where(Plan.mission_id == m.id, Plan.kind == "BASELINE"))
                     t0 = ds.info.horizon_start

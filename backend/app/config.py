@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     llm_mode: str = "auto"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b"
+    # The model is used once per mission; release its memory (several GB) at once so the next solver run has it.
+    ollama_keep_alive: str = "0s"
     llm_timeout_s: float = 60.0
     mission_llm_timeout_s: float = Field(default=180.0, gt=0)
     agent_timeout_s: float = Field(default=300.0, gt=0)

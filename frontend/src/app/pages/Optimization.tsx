@@ -14,7 +14,7 @@ import { SERIES } from "../lib/colors";
 import { fmt, relTime, signedPct } from "../lib/format";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
 import { Gantt } from "../components/Gantt";
-import { CompareTable, Explanation, SolverDetails, TradeOffs, ValidationList } from "../components/PlanViews";
+import { CompareTable, EnglishNote, Explanation, SolverDetails, TradeOffs, ValidationList } from "../components/PlanViews";
 import { SavedResult } from "../components/ResultEvidence";
 import { notifyPlansChanged } from "../components/Shell";
 import { Badge, Button, ErrorState, Field, Ltr, MockTag, PageHeader, Panel, Segmented, Slider, StatusBadge, Toggle, NumberInput, cx, inputCls } from "../components/ui";
@@ -77,7 +77,7 @@ export default function Optimization() {
 
   async function open(id: string) {
     setOpening(id);
-    try { setResult(await data.getPlan(id)); setView("summary"); setRunError(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    try { setResult(await data.getPlan(id)); setStages(null); setView("summary"); setRunError(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
     catch (e) { toast("bad", (e as Error).message); }
     finally { setOpening(null); }
   }
@@ -162,6 +162,9 @@ export default function Optimization() {
                   ) : <StatusBadge status={result.status} />}
                 </div>
               </Panel>
+              {stages && view === "summary" && (
+                <Panel title={tr("Agent results")} subtitle={tr("What each agent reported in this run")}><EnglishNote /><Pipeline step={stages.length} stages={stages} /></Panel>
+              )}
               {view === "summary" ? (
                 <>
                   <Panel title={tr("Load profile · 72 h")} actions={<BandLegend />}>

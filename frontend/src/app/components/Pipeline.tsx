@@ -40,7 +40,7 @@ export function Pipeline({ step, failed, agents = [], unavailable, stages }:
       <ol className="grid gap-2 sm:grid-cols-2">
         {list.map((a, i) => {
           const st: Vis = a.state ? VIS[a.state] : i < step ? "done" : i === step ? "run" : "wait";
-          const showSummary = (st === "fail" || st === "blocked") && a.summary;
+          const showSummary = st !== "run" && st !== "wait" && st !== "skip" && a.summary;
           return (
             <li key={a.name} aria-current={st === "run" ? "step" : undefined} data-state={a.state ?? st}
               className={cx("relative flex items-start gap-3 overflow-hidden rounded-xl border px-4 py-3 transition-all duration-300",
@@ -67,7 +67,7 @@ export function Pipeline({ step, failed, agents = [], unavailable, stages }:
                   <span className="sr-only">{tr(SR[st])}</span>
                 </div>
                 <div className="text-xs leading-snug text-muted">{tr(a.role)}</div>
-                {showSummary && <div className={cx("mt-1 text-xs leading-snug", st === "fail" ? "text-bad" : "text-amber")}>{a.summary}</div>}
+                {showSummary && <div dir="auto" data-testid="agent-summary" className={cx("mt-1 break-words text-xs leading-snug", st === "fail" ? "text-bad" : st === "done" ? "text-soft" : "text-amber")}>{a.summary}</div>}
               </div>
             </li>
           );

@@ -5,6 +5,7 @@ import csv
 import io
 from datetime import datetime, timedelta
 from typing import Any
+from xml.sax.saxutils import escape
 
 import matplotlib
 
@@ -26,6 +27,11 @@ LIGHT = colors.HexColor("#EEF3EF")
 
 def _ts(t0: datetime, slot: int, sm: int) -> str:
     return (t0 + timedelta(minutes=slot * sm)).strftime("%a %d %b %H:%M")
+
+
+def _text(value: Any) -> str:
+    """Names, notices and narratives are data: never let them act as ReportLab markup."""
+    return escape(str(value or "")).replace("\n", "<br/>")
 
 
 def report_bundle(data: dict[str, Any]) -> dict[str, Any]:
@@ -105,12 +111,12 @@ def build_pdf(d: dict[str, Any]) -> bytes:
 
     m, plan, base, info = d["mission"], d["plan"], d.get("baseline"), d["dataset_info"]
     el: list[Any] = [Paragraph("OPTIFACT: Green Production Decision Report", h1),
-                     Paragraph(f"Mission <b>{m['id']}</b> - {m['name']} | Plan <b>{plan['id']}</b> "
+                     Paragraph(f"Mission <b>{m['id']}</b> - {_text(m['name'])} | Plan <b>{plan['id']}</b> "
                                f"(v{plan['version']}, {plan['kind']}, status <b>{plan['status']}</b>) | "
                                f"generated {datetime.now().strftime('%Y-%m-%d %H:%M')}", small),
                      Spacer(1, 4),
-                     Paragraph(f"<b>SYNTHETIC DATA NOTICE.</b> {info['data_notice']} {info.get('tariff_notice', '')}",
-                               warn), Spacer(1, 4)]
+                     Paragraph(f"<b>SYNTHETIC DATA NOTICE.</b> {_text(info['data_notice'])} "
+                               f"{_text(info.get('tariff_notice'))}", warn), Spacer(1, 4)]
     s = plan.get("solver") or {}
     el.append(Paragraph("1. Decision summary", h2))
     if s:
@@ -120,7 +126,7 @@ def build_pdf(d: dict[str, Any]) -> bytes:
             f"{s.get('num_variables')} variables, {s.get('num_constraints')} constraints.", body))
     if plan.get("explanation"):
         el.append(Spacer(1, 3))
-        el.append(Paragraph(plan["explanation"].get("text", ""), body))
+        el.append(Paragraph(_text(plan["explanation"].get("text")), body))
     el.append(Paragraph("2. Baseline vs plan (energy, cost and waste reported separately)", h2))
     el.append(table(_kpi_rows(plan, base), [70 * mm, 32 * mm, 32 * mm, 44 * mm]))
     k = plan["kpis"]
@@ -131,8 +137,8 @@ def build_pdf(d: dict[str, Any]) -> bytes:
     el.append(Paragraph("4. Independent validation", h2))
     rows = [["ID", "Check", "Result", "Violations"]]
     for c in plan["validation"].get("checks", []):
-        rows.append([c["id"], Paragraph(c["name"], small), "PASS" if c["passed"] else "FAIL",
-                     Paragraph("; ".join(c["violations"][:3]) or "-", small)])
+        rows.append([c["id"], Paragraph(_text(c["name"]), small), "PASS" if c["passed"] else "FAIL",
+                     Paragraph(_text("; ".join(c["violations"][:3])) or "-", small)])
     el.append(table(rows, [12 * mm, 78 * mm, 16 * mm, 72 * mm]))
     el.append(Paragraph("5. Production schedule", h2))
     t0 = datetime.fromisoformat(info["horizon_start"])
@@ -180,6 +186,10 @@ def build_xlsx(d: dict[str, Any]) -> bytes:
         ws.title = title
         for r in rows:
             ws.append(r)
+        for row in ws.iter_rows():
+            for c in row:
+                if c.data_type == "f":  # text such as a reviewer called "=1+1" must stay text, not become a formula
+                    c.data_type = "s"
         for c in ws[1]:
             c.fill, c.font = hdr_fill, hdr_font
             c.alignment = Alignment(vertical="center")

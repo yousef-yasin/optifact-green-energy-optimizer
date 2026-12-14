@@ -101,6 +101,25 @@ def narrative(solver: dict[str, Any], cmp: dict[str, Any], base: dict[str, Any],
     return " ".join(lines)
 
 
+def upstream_findings(facts: dict[str, Any], kpis: dict[str, Any]) -> str:
+    """What the earlier agents established, related to the chosen plan. Absent facts are simply not mentioned."""
+    lines = []
+    group = (facts.get("capacity") or {}).get("bottleneck")
+    if group:
+        lines.append(f"Factory analysis: the most loaded machine group is {'/'.join(group['machines'])}, needing at "
+                     f"least {group['load_pct']}% of its available hours.")
+    quality = facts.get("data_quality")
+    if quality:
+        warnings = [i["message"] for i in quality["issues"] if i["severity"] == "WARNING"]
+        lines.append(f"Data check: no critical issues, {len(warnings)} warning(s)"
+                     + (f", e.g. {warnings[0]}." if warnings else "."))
+    bound = ((facts.get("energy") or {}).get("bounds") or {}).get("process_kwh_lower_bound")
+    if bound:
+        lines.append(f"Energy analysis: process energy is {(kpis['process_kwh'] / bound - 1) * 100:.1f}% above the "
+                     f"theoretical minimum of {bound} kWh, which ignores capacity, deadlines and changeovers.")
+    return " ".join(lines)
+
+
 def infeasible_narrative(solver: dict[str, Any], diag: dict[str, Any]) -> str:
     core = diag.get("core") or []
     struct = diag.get("structural_issues") or []
@@ -155,6 +174,10 @@ class ExplanationAgent(Agent):
                      f"{sum(x['machine_changed'] for x in moves)} changed machine. These are observed changes, "
                      "not proof of why each choice was made. The solver does not provide a causal reason for "
                      "each machine or timing choice.")
+        upstream = self.tool("relate_upstream_findings", {"facts": sorted(state.facts)},
+                             lambda: upstream_findings(state.facts, state.optimized["kpis"]), lambda t: {"text": t})
+        if upstream:
+            text += " " + upstream
         if state.problem is not None and state.optimized.get("assignment"):
             evidence = self.tool("check_decision_alternatives", {"max_candidates": 24, "budget_s": 5},
                                  lambda: decision_evidence(state.problem, state.optimized["assignment"],

@@ -118,9 +118,12 @@ def test_llm_mission_candidates_must_quote_the_request(monkeypatch):
                 {"kind": "priority", "source_text": "Focus on cost"},
                 {"kind": "mandatory_constraint", "source_text": "invented requirement"},
                 {"kind": "unknown", "source_text": "Focus on cost"}]})}
-    monkeypatch.setattr(mission_interpreter.httpx, "post", lambda *args, **kwargs: Response())
+    sent = {}
+    monkeypatch.setattr(mission_interpreter.httpx, "post", lambda *args, **kwargs: sent.update(kwargs["json"]) or Response())
     draft = mission_interpreter.interpret_mission("Focus on cost", use_llm=True)
     assert draft.provider == "ollama"
+    kinds = sent["format"]["properties"]["evidence"]["items"]["properties"]["kind"]["enum"]
+    assert sent["keep_alive"] == "0s" and "|" not in sent["prompt"] and set(kinds) == {"priority", "mandatory_constraint", "preference", "time_reference"}
     assert any(e.kind == "priority" and e.source_text == "Focus on cost" for e in draft.evidence)
     assert all(e.source_text in draft.request and e.requires_confirmation for e in draft.evidence)
     assert draft.quantity_units is None

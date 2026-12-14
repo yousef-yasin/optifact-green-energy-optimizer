@@ -188,7 +188,7 @@ export default function Approvals() {
                     <p className="mt-1 text-xs text-muted">{tr("Created by {who} · {when} · weights cost {c} / energy {e} / waste {w} / peak {p}", { who: p.createdBy, when: dateTime(p.createdAt), c: +p.scenario.weights.cost.toFixed(2), e: +p.scenario.weights.energy.toFixed(2), w: +p.scenario.weights.waste.toFixed(2), p: +p.scenario.weights.peak.toFixed(2) })}</p>
                   </div>
                   <div className="flex gap-6">
-                    <div><div className="text-[11px] text-faint">{tr("Simulated cost saving")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em] text-lime"><Figure className="gap-1.5">{fmt(p.baseline.kpis.costJod - p.optimized.kpis.costJod)}<span className="text-sm text-muted">JOD</span></Figure></div></div>
+                    <div><div className="text-[11px] text-faint">{tr("Simulated cost saving")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em] text-lime">{p.status === "INVALID" ? "—" : <Figure className="gap-1.5">{fmt(p.baseline.kpis.costJod - p.optimized.kpis.costJod)}<span className="text-sm text-muted">JOD</span></Figure>}</div></div>
                     <div><div className="text-[11px] text-faint">{tr("Orders on time")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em]"><Figure>{p.optimized.kpis.ordersOnTime}<span className="text-sm text-muted">/{p.optimized.kpis.ordersTotal}</span></Figure></div></div>
                   </div>
                 </div>
@@ -201,6 +201,7 @@ export default function Approvals() {
                       <div className="space-y-5">
                         <div className="flex flex-wrap justify-between gap-3"><Legend items={[{ label: tr("Proposed"), color: SERIES.optimized }, { label: tr("Baseline"), color: SERIES.baseline, dashed: true }]} /><BandLegend /></div>
                         <LoadProfile baseline={p.baseline.hourly} optimized={p.optimized.hourly} height={220} />
+                        {p.status === "INVALID" && <p role="note" className="rounded-xl border border-bad/30 bg-bad/[.06] px-4 py-3 text-xs text-bad">{tr("This version breaks hard constraints, so these figures cannot be achieved. They are shown only to explain the edit.")}</p>}
                         <TradeOffs plan={p} />
                         <CompareTable plan={p} compact />
                       </div>

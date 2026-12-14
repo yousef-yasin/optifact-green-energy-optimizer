@@ -91,6 +91,7 @@ def phrase_with_llm(facts: dict[str, Any], deterministic_text: str) -> dict[str,
         try:
             r = httpx.post(f"{settings.ollama_url}/api/generate",
                            json={"model": settings.ollama_model, "prompt": prompt, "stream": False, "think": False,
+                                 "keep_alive": settings.ollama_keep_alive,
                                  "format": selection_schema,
                                  "options": {"temperature": 0, "num_predict": 160}},
                            timeout=settings.llm_timeout_s)

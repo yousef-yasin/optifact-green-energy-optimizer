@@ -4,15 +4,27 @@ Eight orchestrated agents + Google OR-Tools CP-SAT + independent validation + ma
 optimizing a factory schedule for kWh, electricity cost (JOD, time-of-use), peak energy and material waste.
 **All bundled data is synthetic; all results are simulations, not measured savings.**
 
-## Windows quick start
+## Quick start from a fresh clone
+
+Requirements: Python 3.10 (tested with 3.10.11), Node 22 or newer (tested with 22.19) and about 600 MB of disk. Run from the repository folder in PowerShell:
+
 ```powershell
-cd E:\OPTIFACT
 python -m venv backend\.venv
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-backend\.venv\Scripts\python.exe scripts\generate_demo_dataset.py
 cd frontend; npm install; npm run build; cd ..
 cd backend; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
+
+On Linux or macOS use `backend/.venv/bin/python` (not tested). The first start creates `backend/optifact.db` and loads the synthetic plant in `datasets/demo_factory` (`scripts\generate_demo_dataset.py` regenerates those files). To use another database, set `OPTIFACT_DATABASE_URL`, e.g. `sqlite:///D:/data/optifact.db`. The database needs no server and no migration step; there is no upgrade path between schema versions yet.
+
+**Check that everything works** (about 2 minutes, on its own throw-away database):
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\verify_e2e.py
+```
+
+It runs a real mission through all eight agents and CP-SAT, recomputes the key figures independently, and tests the approval gate, a single simulated release, the audit trail, the exports and an infeasible mission. Add `--require-llm` to also require a real model call.
+
 Open http://127.0.0.1:8010 (backend serves the built UI). Dev UI: `cd frontend; npm run dev:api` → http://localhost:5173.
 
 **Data source.** The build command decides where the UI gets its data; API errors are shown, never replaced by mock data.
@@ -27,14 +39,45 @@ Open http://127.0.0.1:8010 (backend serves the built UI). Dev UI: `cd frontend; 
 
 - Full scripted demo (needs running API): `backend\.venv\Scripts\python.exe scripts\run_demo.py`
 - Tests (install dev deps once: `backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt`):
-  `backend\.venv\Scripts\python.exe -m pytest` (from repo root; uses a temporary database and runs real CP-SAT solves, so it takes several minutes)
-- Frontend tests: `cd frontend; npm run typecheck; npm test`
+  `backend\.venv\Scripts\python.exe -m pytest` (from repo root; includes the agent tests, uses a temporary database and runs real CP-SAT solves, so it takes several minutes)
+- Frontend tests: `cd frontend; npm run typecheck; npm test`; browser tests (need Chrome or Edge): `npm run build:mock; npm run test:e2e` and `npm run build; npm run test:e2e:api`
 - Settings: copy `.env.example` to `.env` only if you need to change a default.
 - API docs: http://127.0.0.1:8010/docs
 - API contract (OpenAPI + JSON Schemas, generated from `backend/app/schemas.py`): see [`contracts/README.md`](contracts/README.md).
   Regenerate with `backend\.venv\Scripts\python.exe scripts\export_contracts.py`, verify with `--check`.
 
-Port 8010 is used because 8000 is commonly taken. Optional LLM: `ollama pull qwen3:4b`; without it a deterministic explanation is used.
+Port 8010 is used because 8000 is commonly taken.
+
+## How the eight agents work
+
+`POST /api/missions` starts one background run. `backend/agents/orchestrator.py` calls the agents in this order, each in its own process (the last one in the API process, because it writes the plans). Every run and tool call is stored in `agent_runs` and `tool_calls` and returned by `GET /api/missions/{id}/trace`. If an agent fails, the mission ends `FAILED` with the reason; nothing is filled in.
+
+| # | Agent | Input → output | Method | If it finds a problem |
+| --- | --- | --- | --- | --- |
+| 1 | Factory Intelligence | plant data → capacity, machine load, bottleneck (quoted in the explanation) | Calculation | Warning when a group is over 100% |
+| 2 | Data Quality | plant data → schema, reference, tariff, window and material checks, score | Rules | A critical issue ends the mission `BLOCKED` before the solver |
+| 3 | Energy Intelligence | tariff, routings → price profile, machine ranking, minimum energy (quoted in the explanation) | Calculation | – |
+| 4 | Production Planning | orders, scenario → 2 operations per order with machines, durations and windows. **This is the problem the solver gets** | Calculation | – |
+| 5 | Optimization | that problem, weights → earliest-due-date baseline and optimized plan | **OR-Tools CP-SAT** | `INFEASIBLE` with the conflicting constraints, or `NO_SOLUTION`; no plan is offered |
+| 6 | Independent Validation | both plans → 12 checks recomputed from the plant data | Rules | Mission `BLOCKED`, plan cannot be approved |
+| 7 | Decision Explanation | results of 1–6 → comparison and written briefing | Calculation, **plus an optional local LLM** | Falls back to the calculated text and says why |
+| 8 | Human Approval | validated plan → saved plan waiting for a person | Rules; the decision is always a person's | No approvable plan, no release |
+
+**Where a language model is used.** Only in two places, both through a local [Ollama](https://ollama.com) server, and never for numbers, optimization, validation or approval:
+
+- Agent 7 asks the model which verified sentences matter most. The model returns sentence numbers; the app copies the sentences and always keeps the full briefing.
+- `POST /api/missions/interpret` with `"use_llm": true` suggests requirements found in free text. Only exact quotes from the request are accepted, and a person must confirm them. The web UI does not use this endpoint yet.
+
+Set it up with `ollama pull qwen3:4b`, or use a model you already have: `$env:OPTIFACT_OLLAMA_MODEL = "llama3.2:3b"` before starting the backend (tested). `GET /api/health` shows whether the model is ready, and each explanation ends with its source. Without a model everything else works unchanged. No API key is needed and no data leaves the machine.
+
+## Limits to know before real use
+
+- **There is no login.** Anyone who can reach the port can approve and release plans, and reviewer names are typed, not verified. Keep it on `127.0.0.1`.
+- The release is simulated: it stores a dispatch list, but no machine or MES is connected.
+- Only the bundled synthetic plant can be loaded; there is no import for other factory data in the API or UI.
+- Run one backend process. The "one mission at a time" rule is held in that process.
+- A 30 s solve usually ends `FEASIBLE`, not proven optimal. The gap to the proven bound is shown.
+- PDF reports cannot print Arabic letters (names entered in Arabic appear as boxes).
 
 In **Optimization → Saved optimization result**, open a saved plan-detail API JSON response or an agent trace export containing a `plan`. This viewer reads the selected file in the browser without sending it to the API. Include `baseline.kpis` to see increases in peak hourly demand and makespan. Peak hourly demand comes from the one-hour electricity profile. It is distinct from the maximum demand reported at the solver's finer time resolution.
 

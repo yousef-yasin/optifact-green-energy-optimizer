@@ -10,12 +10,13 @@ import { useAsync } from "../lib/hooks";
 import { rowLabel } from "../lib/planInsights";
 import { useToast } from "../lib/settings";
 import { dateTime, deltaPct, fmt, hourLabel, signedPct } from "../lib/format";
+import { toCsv } from "../lib/csv";
 import { COMPARE_ROWS, EnglishNote } from "../components/PlanViews";
 import { Logo } from "../components/Shell";
 import { Button, EmptyState, ErrorState, Ltr, PageHeader, Panel, Segmented, StatusBadge, cx, inputCls } from "../components/ui";
 
 function download(name: string, rows: (string | number)[][]) {
-  const csv = rows.map((r) => r.map((c) => (typeof c === "string" && /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n");
+  const csv = toCsv(rows);
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   a.click();

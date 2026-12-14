@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -33,6 +34,7 @@ from .schemas import DecisionIn, ExecuteIn, MissionCreate, Modification  # noqa:
 
 DEMO_ID = "demo-plastics-plant"
 log = logging.getLogger("optifact.api")
+_mission_gate = threading.RLock()  # makes "no other mission is active" and "register this one" a single step
 
 
 def load_demo(reset: bool = False) -> None:
@@ -236,36 +238,48 @@ def create_reviewed_mission(body: ReviewedMission, s: Session = Depends(get_sess
         raise HTTPException(422, "; ".join(reviewed.issues))
     snapshot_id = new_id("DS")
     snapshot = mission_snapshot(body, dataset, snapshot_id)
-    s.add(DatasetRow(id=snapshot_id, name=f"{dataset.info.name} (mission snapshot)",
-                     is_synthetic=dataset.info.is_synthetic, source=f"Mission snapshot of {body.dataset_id}",
-                     payload=snapshot.model_dump(mode="json")))
-    audit(s, body.created_by, "MISSION_REVIEW_CONFIRMED", "dataset", snapshot_id,
-          {"source_dataset_id": body.dataset_id, "order_ids": body.order_ids,
-           "horizon_hours": body.horizon_hours,
-           "hard_constraints": [c.model_dump(mode="json") for c in body.hard_constraints]})
-    s.flush()
-    return create_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=snapshot_id,
-                                        created_by=body.created_by, run_async=body.run_async), s)
+    with _mission_gate:
+        s.add(DatasetRow(id=snapshot_id, name=f"{dataset.info.name} (mission snapshot)",
+                         is_synthetic=dataset.info.is_synthetic, source=f"Mission snapshot of {body.dataset_id}",
+                         payload=snapshot.model_dump(mode="json")))
+        audit(s, body.created_by, "MISSION_REVIEW_CONFIRMED", "dataset", snapshot_id,
+              {"source_dataset_id": body.dataset_id, "order_ids": body.order_ids,
+               "horizon_hours": body.horizon_hours,
+               "hard_constraints": [c.model_dump(mode="json") for c in body.hard_constraints]})
+        s.flush()
+        m = _register_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=snapshot_id,
+                                            created_by=body.created_by), s)
+    return _run_registered(m, body.run_async, s)
+
+
+def _register_mission(body: MissionCreate, s: Session) -> Mission:
+    with _mission_gate:
+        # CREATED counts as active: the worker thread has not marked the mission RUNNING yet
+        if s.scalar(select(Mission).where(Mission.status.in_(["CREATED", "RUNNING"]))):
+            raise HTTPException(409, "another mission is already running; wait for it to finish")
+        cfg = MissionConfig.model_validate(body.model_dump(include=set(MissionConfig.model_fields)))
+        m = Mission(id=new_id("MSN"), dataset_id=body.dataset_id, name=cfg.name, config=cfg.model_dump(mode="json"),
+                    created_by=body.created_by)
+        s.add(m)
+        audit(s, body.created_by, "MISSION_CREATED", "mission", m.id, cfg.model_dump(mode="json"))
+        s.commit()
+        return m
+
+
+def _run_registered(m: Mission, run_async: bool, s: Session) -> dict[str, Any]:
+    if run_async:
+        start_mission_async(m.id)
+    else:
+        run_mission(m.id)
+    s.refresh(m)
+    return _mission_dict(m)
 
 
 @app.post("/api/missions", status_code=201, response_model=sc.Mission,
           responses={**E404, **E409, **E422})
 def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> dict[str, Any]:
     _dataset(s, body.dataset_id)
-    if s.scalar(select(Mission).where(Mission.status == "RUNNING")):
-        raise HTTPException(409, "another mission is already running; wait for it to finish")
-    cfg = MissionConfig.model_validate(body.model_dump(include=set(MissionConfig.model_fields)))
-    m = Mission(id=new_id("MSN"), dataset_id=body.dataset_id, name=cfg.name, config=cfg.model_dump(mode="json"),
-                created_by=body.created_by)
-    s.add(m)
-    audit(s, body.created_by, "MISSION_CREATED", "mission", m.id, cfg.model_dump(mode="json"))
-    s.commit()
-    if body.run_async:
-        start_mission_async(m.id)
-    else:
-        run_mission(m.id)
-    s.refresh(m)
-    return _mission_dict(m)
+    return _run_registered(_register_mission(body, s), body.run_async, s)
 
 
 @app.get("/api/missions", response_model=list[sc.Mission])
@@ -403,7 +417,7 @@ def report(plan_id: str, fmt: Literal["pdf", "xlsx", "csv"], s: Session = Depend
 def technical_pdf() -> FileResponse:
     path = Path(settings.artifacts_dir) / "OPTIFACT_Technical_Description.pdf"
     if not path.exists():
-        raise HTTPException(404, "run scripts/build_technical_pdf.py first")
+        raise HTTPException(404, "the technical description PDF is not part of this installation")
     return FileResponse(path, media_type="application/pdf", filename=path.name)
 
 

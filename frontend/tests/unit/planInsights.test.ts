@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { toCsv } from "../../src/app/lib/csv";
 import assert from "node:assert/strict";
 import type { Kpis as ApiKpis, Mission, Plan as ApiPlan, PlanDetail } from "../../src/lib/api";
 import { toPlan } from "../../src/app/data/api/apiService";
@@ -93,4 +94,16 @@ test("Arabic: solver-result and trade-off copy is translated and keeps the {gap}
   assert.match(translate("ar", SOLVER_QUALITY_COPY.feasible_gap.body, { gap: "31.6" }), /31\.6%/);
   for (const k of ["Objective value", "Best proven lower bound", "Optimality gap", "Branches", "Trade-offs to review"]) assert.ok(k in AR, k);
   assert.ok(!("{n} candidates evaluated" in AR), "old 'candidates evaluated' wording removed");
+});
+
+test("CSV export: quoting, and user text can never become a spreadsheet formula", () => {
+  assert.equal(toCsv([["a,b", 'say "x"', 5], ["-12.30", "+4.5", "—"]]), '"a,b","say ""x""",5\n-12.30,+4.5,—');
+  assert.equal(toCsv([["=1+1", "@SUM(A1)", "-cmd", '=HYPERLINK("u","t")']]), `'=1+1,'@SUM(A1),'-cmd,"'=HYPERLINK(""u"",""t"")"`);
+});
+
+test("a narrative written without the language model says why", () => {
+  const src = (over: object) => toPlan({ ...detail(), plan: { ...detail().plan, explanation: { ...detail().plan.explanation!, ...over } } }, mission, 15).explanation.at(-1);
+  assert.equal(src({ source: "llm", model: "llama3.2:3b", llm_detail: "Ollama selected exact verified sentences." }), "Narrative source: llm (llama3.2:3b).");
+  assert.equal(src({ source: "deterministic", model: null, llm_detail: "Ollama reachable but model 'x' not pulled" }), "Narrative source: deterministic — Ollama reachable but model 'x' not pulled.");
+  assert.equal(src({ source: "deterministic", model: null, llm_detail: undefined }), "Narrative source: deterministic.");
 });

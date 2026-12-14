@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import {
   arabicValidationLabel, FEASIBLE_NOTE, increasedTradeoffs, ORIGINAL_EXPLANATION_NOTE,
-  peakHourlyDemand, solverMetrics,
+  slotMinutesOf, solverMetrics,
 } from "../../lib/resultPresentation";
 import type { Check, Kpis, Plan, Solver } from "../../lib/api";
 import { getLang, tr } from "../i18n/core";
@@ -28,8 +28,8 @@ export function Tradeoffs({ rows }: { rows: ReturnType<typeof increasedTradeoffs
     <aside aria-label={tr("Optimization trade-offs")} className="rounded-lg border border-line p-3">
       <h3 className="text-sm font-medium">{tr("Optimization trade-offs")}</h3>
       <ul className="mt-1 space-y-1 text-sm text-amber">
-        {rows.map(({ label, unit, before, after, increase }) => (
-          <li key={label}>{tr(label)}: <bdi dir="ltr">{before} → {after} {unit} (+{increase} {unit})</bdi></li>
+        {rows.map(({ label, n, unit, before, after, increase }) => (
+          <li key={label}>{tr(label, { n })}: <bdi dir="ltr">{before} → {after} {unit} (+{increase} {unit})</bdi></li>
         ))}
       </ul>
     </aside>
@@ -46,13 +46,13 @@ export function OriginalExplanation({ text }: { text: string }) {
   return <><p className="text-xs text-muted">{tr(ORIGINAL_EXPLANATION_NOTE)}</p><p dir="auto" className="mt-2 whitespace-pre-wrap text-sm">{text}</p></>;
 }
 
-export function backendTradeoffs(baseline: Kpis | null, optimized: Kpis) {
+export function backendTradeoffs(baseline: Kpis | null, optimized: Kpis, operations?: readonly { end: number }[]) {
   if (!baseline) return [];
-  const toMetrics = (kpis: Kpis) => ({ hourlyDemandKw: peakHourlyDemand(kpis.hourly_profile), makespanHours: kpis.makespan_hours });
-  return increasedTradeoffs(toMetrics(baseline), toMetrics(optimized));
+  const toMetrics = (kpis: Kpis) => ({ demandKw: kpis.max_demand_kw ?? null, makespanHours: kpis.makespan_hours });
+  return increasedTradeoffs(toMetrics(baseline), toMetrics(optimized), slotMinutesOf(operations, optimized.makespan_hours));
 }
 
-type SavedPlan = Pick<Plan, "id" | "mission_id" | "status" | "solver" | "validation" | "explanation" | "kpis">;
+type SavedPlan = Pick<Plan, "id" | "mission_id" | "status" | "solver" | "validation" | "explanation" | "kpis"> & Partial<Pick<Plan, "schedule">>;
 type SavedEvidence = { plan: SavedPlan; baseline: Pick<SavedPlan, "kpis"> | null };
 
 export function readSavedEvidence(text: string): SavedEvidence {
@@ -92,7 +92,7 @@ export function SavedResult() {
 
   return (
     <Panel title={tr("Saved optimization result")} subtitle={tr("Inspect a plan export using only the local file.")}>
-      <label className="block text-sm">{tr("Open result JSON")} <input type="file" accept=".json,application/json" onChange={open} className="mt-2 block max-w-full" /></label>
+      <label className="inline-flex cursor-pointer items-center rounded-lg border border-line-strong bg-raised px-3 py-2 text-[13px] text-ink transition hover:bg-hover focus-within:ring-2 focus-within:ring-lime/40">{tr("Open result JSON")}<input type="file" accept=".json,application/json" onChange={open} className="sr-only" /></label>
       {error && <p role="alert" className="mt-2 text-sm text-bad">{tr(error)}</p>}
       {evidence && <SavedResultContent evidence={evidence} />}
     </Panel>
@@ -105,7 +105,7 @@ export function SavedResultContent({ evidence: { plan, baseline } }: { evidence:
       <p className="text-sm">{[plan.mission_id, plan.id, plan.status, plan.solver?.status].filter(Boolean).join(" · ")}</p>
       {plan.solver && <SolverEvidence solver={plan.solver} />}
       {baseline
-        ? <Tradeoffs rows={backendTradeoffs(baseline.kpis, plan.kpis)} />
+        ? <Tradeoffs rows={backendTradeoffs(baseline.kpis, plan.kpis, plan.schedule?.operations)} />
         : <p className="text-sm text-muted">{tr("Trade-offs need a plan-detail export with baseline KPIs.")}</p>}
       <h3 className="text-sm font-medium">{tr("Independent validation")} · <bdi dir="ltr">{plan.validation.summary}</bdi></h3>
       <ul className="space-y-1 text-sm">

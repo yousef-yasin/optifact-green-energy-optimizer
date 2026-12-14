@@ -7,10 +7,10 @@ import { data, type Reference } from "../data/service";
 import type { Band, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
 import { changeoverInsight, molderInsight } from "../lib/planInsights";
-import { BAND_SOLID, MACHINE_ORDER, SERIES, machineColor } from "../lib/colors";
-import { BAND_LABEL, deltaPct, fmt, hourLabel } from "../lib/format";
+import { BAND_SOLID, SERIES, machineColor } from "../lib/colors";
+import { BAND_LABEL, dayLabel, deltaPct, fmt, hourLabel } from "../lib/format";
 import { ChartTooltip } from "../components/charts";
-import { Button, Delta, ErrorState, PageHeader, PageSkeleton, Panel, Segmented, cx, inputCls } from "../components/ui";
+import { Button, Delta, ErrorState, Ltr, PageHeader, PageSkeleton, Panel, Segmented, cx, inputCls } from "../components/ui";
 
 type Range = "all" | "d1" | "d2" | "d3";
 const RANGES: Record<Range, [number, number]> = { all: [0, 72], d1: [0, 24], d2: [24, 48], d3: [48, 72] };
@@ -24,7 +24,7 @@ function insights(p: Plan, ref: Reference) {
   const pk = price("PEAK"), off = price("OFF_PEAK"), priceRatio = pk && off ? (pk / off).toFixed(1) : "–";
   const peakShift = b.peakKwh - o.peakKwh;
   out.push({ tone: peakShift > 0 ? "lime" : "amber", title: peakShift > 0 ? tr("{kwh} kWh moved out of peak", { kwh: fmt(peakShift) }) : tr("Peak consumption increased"), body: tr("Peak-band share is {o}% (baseline {b}%). Peak energy costs {x}× off-peak in this tariff.", { o: o.peakSharePct.toFixed(1), b: b.peakSharePct.toFixed(1), x: priceRatio }) });
-  if (o.maxDemandKw > b.maxDemandKw) out.push({ tone: "amber", title: tr("Higher instantaneous demand"), body: tr("Compressing work into cheaper windows lifts maximum hourly demand to {kw} kW (+{d}). Raise the peak weight if demand charges apply.", { kw: fmt(o.maxDemandKw), d: fmt(o.maxDemandKw - b.maxDemandKw) }) });
+  if (o.maxDemandKw > b.maxDemandKw) out.push({ tone: "amber", title: tr("Higher maximum demand"), body: tr("Compressing work into cheaper windows lifts the maximum {n}-minute demand to {kw} kW (+{d}). Raise the peak weight if demand charges apply.", { n: o.demandWindowMin, kw: fmt(o.maxDemandKw), d: fmt(o.maxDemandKw - b.maxDemandKw) }) });
   const co = changeoverInsight(p);
   if (co?.improved) out.push({ tone: "lime", title: tr("Fewer changeovers, less purge"), body: tr("{n} fewer mold/colour changes saves {kg} kg of purge resin over 72 h.", { n: co.fewer, kg: fmt(co.purgeSavedKg) }) });
   else if (co) out.push({ tone: "amber", title: tr("Changeovers or purge increased"), body: tr("Changeovers go from {b} to {o} and purge resin from {bk} kg to {ok} kg over 72 h.", { b: b.changeovers, o: o.changeovers, bk: fmt(b.purgeKg), ok: fmt(o.purgeKg) }) });
@@ -56,20 +56,23 @@ export default function Analytics() {
     return { baseline: agg(p.baseline.hourly), optimized: agg(p.optimized.hourly) };
   }, [p, a, z]);
   const daily = useMemo(() => p ? [0, 1, 2].map((d) => ({
-    day: hourLabel(d * 24).split(" ")[0],
+    day: dayLabel(d * 24),
     baseline: p.baseline.hourly.slice(d * 24, d * 24 + 24).reduce((s, h) => s + h.kw, 0),
     optimized: p.optimized.hourly.slice(d * 24, d * 24 + 24).reduce((s, h) => s + h.kw, 0),
   })) : [], [p]);
-  const intensity = useMemo(() => (ref?.products ?? []).map((pr) => {
-    const rs = ref!.routings.filter((r) => r.productId === pr.id && !r.machineId.startsWith("PK")).map((r) => ({ m: r.machineId, v: (r.runKw / r.rate) * 1000 }));
-    return { id: pr.id, best: Math.min(...rs.map((x) => x.v)), worst: Math.max(...rs.map((x) => x.v)), bestM: rs.sort((x, y) => x.v - y.v)[0].m };
+  // the plant's machines, plus any the plan uses that the plant data does not list
+  const machines = useMemo(() => [...new Set([...(ref?.machines ?? []).map((m) => m.id), ...Object.keys(p?.optimized.kpis.machineKwh ?? {})])], [ref, p]);
+  const intensity = useMemo(() => (ref?.products ?? []).flatMap((pr) => {
+    const forming = new Set(ref!.machines.filter((m) => m.stage === "FORMING").map((m) => m.id));
+    const rs = ref!.routings.filter((r) => r.productId === pr.id && forming.has(r.machineId)).map((r) => ({ m: r.machineId, v: (r.runKw / r.rate) * 1000 }));
+    return !rs.length ? [] : { id: pr.id, best: Math.min(...rs.map((x) => x.v)), worst: Math.max(...rs.map((x) => x.v)), bestM: rs.sort((x, y) => x.v - y.v)[0].m };
   }), [ref]);
 
   if (plan.error) return <ErrorState message={plan.error} empty={plan.empty} onRetry={plan.reload} />;
   if (reference.error) return <ErrorState message={reference.error} onRetry={reference.reload} />;
   if (!p || !bands || !ref) return <PageSkeleton />;
   const sumB = Object.values(bands.baseline).reduce((s, x) => s + x, 0), sumO = Object.values(bands.optimized).reduce((s, x) => s + x, 0);
-  const rangeKwh = series.reduce((s, r) => s + MACHINE_ORDER.reduce((t, m) => t + ((r as unknown as Record<string, number>)[m] ?? 0), 0), 0);
+  const rangeKwh = series.reduce((s, r) => s + machines.reduce((t, m) => t + ((r as unknown as Record<string, number>)[m] ?? 0), 0), 0);
 
   return (
     <div className="space-y-5">
@@ -82,10 +85,10 @@ export default function Analytics() {
         } />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented label={tr("Time range")} value={range} onChange={setRange} options={[{ value: "all", label: "72 h" }, { value: "d1", label: tr("Day 1") }, { value: "d2", label: tr("Day 2") }, { value: "d3", label: tr("Day 3") }]} />
+        <Segmented label={tr("Time range")} value={range} onChange={setRange} options={[{ value: "all", label: tr("72 h") }, { value: "d1", label: tr("Day 1") }, { value: "d2", label: tr("Day 2") }, { value: "d3", label: tr("Day 3") }]} />
         <div className="flex flex-wrap gap-5 text-sm">
-          <span className="text-muted">{tr("Energy")} <span className="num ms-1 font-mono text-ink">{fmt(rangeKwh)} kWh</span></span>
-          <span className="text-muted">{tr("Cost")} <span className="num ms-1 font-mono text-ink">{fmt(sumO, 1)} JOD</span> <Delta className="ms-1" value={deltaPct(sumB, sumO)} /></span>
+          <span className="text-muted">{tr("Energy")} <Ltr className="num ms-1 font-mono text-ink">{fmt(rangeKwh)} kWh</Ltr></span>
+          <span className="text-muted">{tr("Cost")} <Ltr className="num ms-1 font-mono text-ink">{fmt(sumO, 1)} JOD</Ltr> <Delta className="ms-1" value={deltaPct(sumB, sumO)} /></span>
         </div>
       </div>
 
@@ -94,10 +97,10 @@ export default function Analytics() {
         {table ? (
           <div className="max-h-[320px] overflow-auto">
             <table className="w-full min-w-[560px] text-xs">
-              <thead className="sticky top-0 bg-panel"><tr className="border-b border-line text-start text-faint"><th className="py-2 font-medium">{tr("Hour")}</th>{MACHINE_ORDER.map((m) => <th key={m} className="py-2 text-end font-medium">{m}</th>)}</tr></thead>
+              <thead className="sticky top-0 bg-panel"><tr className="border-b border-line text-start text-faint"><th className="py-2 font-medium">{tr("Hour")}</th>{machines.map((m) => <th key={m} className="py-2 text-end font-medium">{m}</th>)}</tr></thead>
               <tbody>{series.map((r) => (
                 <tr key={r.hour} className="border-b border-line/40"><td className="py-1.5 text-soft">{hourLabel(r.hour)}</td>
-                  {MACHINE_ORDER.map((m) => <td key={m} className="num py-1.5 text-end font-mono text-muted">{fmt((r as unknown as Record<string, number>)[m], 1)}</td>)}</tr>
+                  {machines.map((m) => <td key={m} className="num py-1.5 text-end font-mono text-muted">{fmt((r as unknown as Record<string, number>)[m], 1)}</td>)}</tr>
               ))}</tbody>
             </table>
           </div>
@@ -105,19 +108,19 @@ export default function Analytics() {
           <>
             <div className="h-[300px]" dir="ltr">
               <ResponsiveContainer>
-                <AreaChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+                <AreaChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="hour" tickLine={false} axisLine={false} ticks={series.filter((r) => r.hour % (z - a > 24 ? 12 : 4) === 0).map((r) => r.hour)} tickFormatter={(h: number) => hourLabel(h, z - a > 24)} />
                   <YAxis tickLine={false} axisLine={false} width={48} />
                   <Tooltip content={<ChartTooltip unit="kWh" total labelFmt={(l) => hourLabel(Number(l))} />} cursor={{ stroke: "#c6f432", strokeOpacity: 0.4, strokeDasharray: "3 3" }} />
-                  {MACHINE_ORDER.map((m) => (
+                  {machines.map((m) => (
                     <Area key={m} type="stepAfter" dataKey={m} name={m} stackId="1" stroke="#121412" strokeWidth={1.5} fill={machineColor(m)} fillOpacity={0.78} activeDot={false} isAnimationActive={false} />
                   ))}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
-              {MACHINE_ORDER.map((m) => <span key={m} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: machineColor(m) }} />{m}</span>)}
+              {machines.map((m) => <span key={m} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: machineColor(m) }} />{m}</span>)}
             </div>
           </>
         )}
@@ -130,7 +133,7 @@ export default function Analytics() {
               const tot = k === "baseline" ? sumB : sumO;
               return (
                 <div key={k}>
-                  <div className="mb-2 flex justify-between text-xs"><span className="text-soft">{tr(k === "baseline" ? "Baseline" : "Optimized")}</span><span className="num font-mono text-ink">{fmt(tot, 1)} JOD</span></div>
+                  <div className="mb-2 flex justify-between text-xs"><span className="text-soft">{tr(k === "baseline" ? "Baseline" : "Optimized")}</span><Ltr className="num font-mono text-ink">{fmt(tot, 1)} JOD</Ltr></div>
                   <div className="flex h-7 gap-0.5 overflow-hidden rounded-md">
                     {(["OFF_PEAK", "SHOULDER", "PEAK"] as const).map((b) => {
                       const v = bands[k][b];
@@ -182,7 +185,7 @@ export default function Analytics() {
                   <div className="absolute inset-y-0 start-0 rounded-full bg-lime" style={{ width: `${(x.best / x.worst) * 100}%` }} />
                 </div>
                 <span className="num whitespace-nowrap text-end font-mono text-muted">
-                  <span className="text-ink">{x.best.toFixed(1)}</span> / {x.worst.toFixed(1)}<span className="ms-1.5 hidden text-faint sm:inline">{x.bestM}</span>
+                  <Ltr><span className="text-ink">{x.best.toFixed(1)}</span> / {x.worst.toFixed(1)}<span className="ms-1.5 hidden text-faint sm:inline">{x.bestM}</span></Ltr>
                 </span>
               </div>
             ))}

@@ -141,3 +141,27 @@ test("mock: simulated failure reports Data Quality as failed and later agents as
     });
   } finally { Object.assign(mockConfig, prev); }
 });
+
+test("while a mission runs, agents without a run are waiting or starting — never 'not run'", () => {
+  const done = NO_SOLUTION_TRACE.runs.slice(0, 4);
+  const at = (runs: typeof done, currentAgent: string | null) => stagesFromTrace({ pipeline: PIPELINE, runs }, {}, { currentAgent }).map((s) => s.state);
+  assert.deepEqual(at([], null), Array(8).fill("pending"));
+  // the orchestrator has handed over, the solver's worker has not recorded its run yet
+  assert.deepEqual(at(done, PIPELINE[4]).slice(3), ["completed", "running", "pending", "pending", "pending"]);
+  // validation was skipped: later agents already started, so this one really did not run
+  assert.deepEqual(at(NO_SOLUTION_TRACE.runs.slice(0, 5), PIPELINE[6]).slice(4), ["blocked", "not_run", "running", "pending"]);
+  // after the mission ended nothing is waiting any more
+  assert.deepEqual(stagesFromTrace({ pipeline: PIPELINE, runs: done }).map((s) => s.state).slice(4), Array(4).fill("not_run"));
+});
+
+test("adapter: reports an agent that starts, although no further agent has finished", async () => {
+  const seen: string[] = [];
+  const done = NO_SOLUTION_TRACE.runs.slice(0, 4);
+  const c = client([{ status: "RUNNING", runs: done }, { status: "RUNNING", runs: [...done, run(5, PIPELINE[4], "RUNNING", "")] }, { status: "RUNNING", runs: [...done, run(5, PIPELINE[4], "RUNNING", "")] },
+    { status: "NO_SOLUTION", error: REASON, runs: NO_SOLUTION_TRACE.runs }]);
+  const svc = createApiService({ client: c, pollMs: 0, sleep: async () => {} });
+  await assert.rejects(svc.runOptimization(cfg, "t", (_i, st) => st && seen.push(st[4].state)));
+  assert.deepEqual(seen.slice(0, 2), ["pending", "running"]);
+  assert.equal(seen.filter((s) => s === "running").length, 1, "unchanged polls are not re-reported");
+  assert.ok(!seen.includes("not_run"));
+});

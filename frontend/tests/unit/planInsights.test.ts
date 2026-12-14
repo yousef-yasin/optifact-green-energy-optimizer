@@ -69,7 +69,7 @@ test("FEASIBLE is never presented as optimal; the gap is surfaced", () => {
   assert.equal(solverQuality({ ...p.solver, status: "OPTIMAL" }), "optimal");
 });
 
-test("trade-offs: exactly peak hourly demand 268→277 kW and makespan 61→70 h for the real plan", () => {
+test("trade-offs: exactly max 15-min demand 268→277 kW and makespan 61→70 h for the real plan", () => {
   const t = tradeOffs(toPlan(detail(), mission, 15));
   assert.deepEqual(t.map((x) => [x.key, x.baseline, x.optimized, x.unit]), [["maxDemandKw", 268, 277, "kW"], ["makespanH", 61, 70, "h"]]);
 });

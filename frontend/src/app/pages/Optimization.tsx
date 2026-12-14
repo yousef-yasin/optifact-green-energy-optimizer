@@ -17,7 +17,7 @@ import { Gantt } from "../components/Gantt";
 import { CompareTable, Explanation, SolverDetails, TradeOffs, ValidationList } from "../components/PlanViews";
 import { SavedResult } from "../components/ResultEvidence";
 import { notifyPlansChanged } from "../components/Shell";
-import { Badge, Button, ErrorState, Field, MockTag, PageHeader, Panel, Segmented, Slider, StatusBadge, Toggle, NumberInput, cx, inputCls } from "../components/ui";
+import { Badge, Button, ErrorState, Field, Ltr, MockTag, PageHeader, Panel, Segmented, Slider, StatusBadge, Toggle, NumberInput, cx, inputCls } from "../components/ui";
 
 const W_LABEL: Record<keyof Weights, string> = { cost: "Electricity cost", energy: "Energy (kWh)", waste: "Material waste", peak: "Peak demand" };
 
@@ -38,7 +38,7 @@ function RunFailure({ error, onRetry }: { error: Error; onRetry: () => void }) {
       <dl className="mt-3 grid gap-1.5 text-xs sm:grid-cols-[auto_1fr] sm:gap-x-4">
         {mission?.missionId && <><dt className="text-faint">{tr("Mission")}</dt><dd className="font-mono text-soft">{mission.missionId}</dd></>}
         {stop && <><dt className="text-faint">{tr(stop.state === "failed" ? "Failed at" : "Stopped at")}</dt><dd className="text-soft">{tr(stop.name)}</dd></>}
-        <dt className="text-faint">{tr("Reason from backend")}</dt><dd className="text-muted">{mission ? mission.reason : tr(error.message)}</dd>
+        <dt className="text-faint">{tr("Reason from backend")}</dt><dd dir="auto" className="text-muted">{mission ? mission.reason : tr(error.message)}</dd>
       </dl>
       <Button className="mt-4" size="sm" onClick={onRetry} icon={<RotateCcw className="h-3.5 w-3.5" />}>{tr("Run again")}</Button>
     </div>
@@ -50,6 +50,7 @@ export default function Optimization() {
   const { settings } = useSettings();
   const toast = useToast();
   const [cfg, setCfg] = useState<ScenarioConfig>({ ...PRESETS[0], weights: settings.defaultWeights, timeLimitS: settings.timeLimitS, workers: settings.workers });
+  const [nameEdited, setNameEdited] = useState(false);
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
   const [runError, setRunError] = useState<Error | null>(null);
@@ -66,7 +67,7 @@ export default function Optimization() {
   async function run() {
     setRunning(true); setRunError(null); setResult(null); setStep(0); setStages(null);
     try {
-      const p = await data.runOptimization({ ...cfg, name: cfg.name.trim() || "Custom scenario" }, settings.reviewer, (i, st) => { setStep(i); if (st) setStages(st); });
+      const p = await data.runOptimization({ ...cfg, name: cfg.name.trim() || "Custom scenario" }, settings.reviewer.trim() || "planner", (i, st) => { setStep(i); if (st) setStages(st); });
       setResult(p); setView("summary");
       notifyPlansChanged();
       toast(p.status === "INVALID" ? "bad" : "good", p.status === "INVALID" ? tr("{id} failed validation — not routed for approval.", { id: p.id }) : tr("{id} is ready and awaiting approval.", { id: p.id }));
@@ -95,7 +96,7 @@ export default function Optimization() {
               <div className="mb-2 text-xs font-medium text-soft">{tr("Presets")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {PRESETS.map((p) => (
-                  <button key={p.name} onClick={() => setCfg({ ...p })} disabled={running}
+                  <button key={p.name} onClick={() => { setCfg({ ...p }); setNameEdited(false); }} disabled={running}
                     className={cx("rounded-full border px-3 py-1 text-xs transition", cfg.name === p.name ? "border-lime/40 bg-lime/10 text-lime" : "border-line-strong text-muted hover:border-faint hover:text-soft")}>
                     {tr(p.name)}
                   </button>
@@ -103,7 +104,7 @@ export default function Optimization() {
               </div>
             </div>
             <Field label={tr("Scenario name")} htmlFor="sc-name">
-              <input id="sc-name" className={inputCls} value={cfg.name} maxLength={60} onChange={(e) => setCfg({ ...cfg, name: e.target.value })} disabled={running} />
+              <input id="sc-name" className={inputCls} value={nameEdited ? cfg.name : tr(cfg.name) /* a preset keeps its English key until it is renamed */} maxLength={60} onChange={(e) => { setNameEdited(true); setCfg({ ...cfg, name: e.target.value }); }} disabled={running} />
             </Field>
             <div className="space-y-4 rounded-xl border border-line bg-base/50 p-4">
               <div className="flex items-center justify-between text-xs"><span className="font-medium text-soft">{tr("Objective weights")}</span><span className="text-faint">{tr("normalized")}</span></div>
@@ -121,7 +122,7 @@ export default function Optimization() {
             <p id="solver-note" className="-mt-2 text-xs text-faint">{tr(data.source === "api" ? "Passed to the backend CP-SAT solver with the mission." : "Passed to the CP-SAT solver once the API is connected. The in-browser demo solver records them but is not bound by them.")}</p>
             <div className="flex gap-2 pt-1">
               <Button variant="primary" className="flex-1" onClick={run} loading={running} icon={<Play className="h-4 w-4" />}>{tr(running ? "Optimizing…" : "Run optimization")}</Button>
-              <Button variant="ghost" onClick={() => setCfg({ ...PRESETS[0], weights: settings.defaultWeights })} disabled={running} aria-label={tr("Reset scenario")}><RotateCcw className="h-4 w-4" /></Button>
+              <Button variant="ghost" onClick={() => { setCfg({ ...PRESETS[0], weights: settings.defaultWeights }); setNameEdited(false); }} disabled={running} aria-label={tr("Reset scenario")}><RotateCcw className="h-4 w-4" /></Button>
             </div>
           </div>
         </Panel>
@@ -130,7 +131,7 @@ export default function Optimization() {
         <div className="min-w-0 space-y-5">
           {running || (runError && !result) ? (
             <Panel index="02" instrument title={tr("Agent pipeline")} subtitle={tr("Eight agents run in sequence; the plan only proceeds if every stage succeeds")} actions={data.source === "mock" ? <MockTag>Simulated run</MockTag> : undefined}>
-              {runError ? <div className="space-y-4"><RunFailure error={runError} onRetry={run} />{stages && <Pipeline step={step} stages={stages} agents={agents.data ?? undefined} />}</div> : <Pipeline step={step} stages={stages} agents={agents.data ?? undefined} />}
+              {runError ? <div className="space-y-4"><RunFailure error={runError} onRetry={run} />{stages && <Pipeline step={step} stages={stages} agents={agents.data ?? undefined} unavailable={!!agents.error} />}</div> : <Pipeline step={step} stages={stages} agents={agents.data ?? undefined} unavailable={!!agents.error} />}
             </Panel>
           ) : result ? (
             <>
@@ -140,7 +141,7 @@ export default function Optimization() {
                     <div className="mb-3 overflow-x-auto"><Lifecycle status={result.status} /></div>
                     <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm text-soft">{result.id}</span><StatusBadge status={result.status} /><Badge>v{result.version}</Badge></div>
                     <h2 className="mt-1.5 text-lg font-semibold">{tr(result.scenario.name)}</h2>
-                    <p className="mt-0.5 text-xs text-muted">{result.solver.status === "NOT_RUN" ? tr("Edited by a reviewer — no solver result") : <>{result.solver.engine} · {result.solver.status}{result.solver.gapPct != null && ` · ${tr("gap {gap}%", { gap: fmt(result.solver.gapPct, 1) })}`} · {result.solver.wallTimeS.toFixed(1)} s{result.solver.branches != null && ` · ${tr("{n} branches", { n: fmt(result.solver.branches) })}`}</>}</p>
+                    <p className="mt-0.5 text-xs text-muted">{result.solver.status === "NOT_RUN" ? tr("Edited by a reviewer — no solver result") : <><Ltr>{result.solver.engine} · {result.solver.status}</Ltr>{result.solver.gapPct != null && ` · ${tr("gap {gap}%", { gap: fmt(result.solver.gapPct, 1) })}`} · <Ltr>{result.solver.wallTimeS.toFixed(1)} s</Ltr>{result.solver.branches != null && <> · <bdi>{tr("{n} branches", { n: fmt(result.solver.branches) })}</bdi></>}</>}</p>
                   </div>
                   <div className="flex flex-wrap gap-6">
                     {[
@@ -177,12 +178,12 @@ export default function Optimization() {
                   </div>
                 </>
               ) : (
-                <Panel title={tr("Optimized schedule")} subtitle={tr("Hover or focus an operation for details")}><Gantt ops={result.optimized.ops} changeovers={result.optimized.changeovers} /></Panel>
+                <Panel title={tr("Optimized schedule")} subtitle={tr("Hover or focus an operation for details")}><Gantt schedule={result.optimized} /></Panel>
               )}
             </>
           ) : (
             <Panel index="02" title={tr("Agent pipeline")} subtitle={tr("No run in this session yet — pick a preset or tune the weights, then run the optimization. You can also open any previous scenario below.")}>
-              <Pipeline step={-1} agents={agents.data ?? undefined} />
+              <Pipeline step={-1} agents={agents.data ?? undefined} unavailable={!!agents.error} />
             </Panel>
           )}
 
@@ -195,16 +196,16 @@ export default function Optimization() {
                 <table className="w-full min-w-[640px] text-sm">
                   <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wider text-faint">
                     <th className="px-5 py-2 font-medium">{tr("Plan")}</th><th className="py-2 font-medium">{tr("Scenario")}</th><th className="py-2 font-medium">{tr("Status")}</th>
-                    <th className="py-2 text-end font-medium">{tr("Cost")}</th><th className="py-2 text-end font-medium">{tr("Peak kWh")}</th><th className="py-2 text-end font-medium">{tr("Waste")}</th><th className="px-5 py-2" />
+                    <th className="py-2 pe-4 text-end font-medium">{tr("Cost")}</th><th className="whitespace-nowrap py-2 pe-4 text-end font-medium">{tr("Peak kWh")}</th><th className="py-2 text-end font-medium">{tr("Waste")}</th><th className="px-5 py-2" />
                   </tr></thead>
                   <tbody>
                     {history.data.map((h) => (
                       <tr key={h.id} className={cx("border-b border-line/60 last:border-0 transition-colors hover:bg-white/[.02]", result?.id === h.id && "bg-lime/[.03]")}>
                         <td className="px-5 py-3"><div className="font-mono text-soft">{h.id}</div><div className="text-[11px] text-faint">{relTime(h.createdAt)}</div></td>
-                        <td className="py-3 text-ink">{tr(h.scenario.name)}</td>
+                        <td className="py-3 pe-3 text-ink"><bdi>{tr(h.scenario.name)}</bdi></td>
                         <td className="py-3"><StatusBadge status={h.status} /></td>
-                        <td className="num py-3 text-end font-mono text-soft">{signedPct(-h.savingsPct)}</td>
-                        <td className="num py-3 text-end font-mono text-soft">{signedPct(h.peakDeltaPct)}</td>
+                        <td className="num py-3 pe-4 text-end font-mono text-soft">{signedPct(-h.savingsPct)}</td>
+                        <td className="num py-3 pe-4 text-end font-mono text-soft">{signedPct(h.peakDeltaPct)}</td>
                         <td className="num py-3 text-end font-mono text-soft">{signedPct(h.wasteDeltaPct)}</td>
                         <td className="px-5 py-3 text-end"><Button size="sm" variant="ghost" loading={opening === h.id} onClick={() => open(h.id)}>{tr("Open")}</Button></td>
                       </tr>

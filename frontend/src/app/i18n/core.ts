@@ -21,9 +21,19 @@ export type Vars = Record<string, string | number>;
 const interpolate = (s: string, vars?: Vars) =>
   vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 
+// Arabic text reorders "72 kWh" to "kWh 72" and "28 mm closure" to "mm closure 28". Unicode isolates (invisible) keep such runs intact.
+const UNIT = "kWh/kg|JOD/kWh|kWh|kW|kg|JOD|pp|mm|ml|ms|L|h|s|%|×";
+const QUANTITY = new RegExp(`(?<![\\w.,+\\u2212\\u2066\\u2068])[+\\u2212-]?\\d[\\d,]*(?:\\.\\d+)?\\s?(?:${UNIT})(?![A-Za-z/])`, "g");
+export const isolateQuantities = (s: string) => s.replace(QUANTITY, (m) => `\u2066${m}\u2069`);
+/** Latin values that start or end with a digit or punctuation ("28 mm closure, blue", "Molder 350t (legacy)") would be split apart. */
+const isolateVar = (v: string | number) =>
+  typeof v === "string" && /[A-Za-z]/.test(v) && !/[\u0600-\u06ff\u2066-\u2069]/.test(v) && /^[^A-Za-z]|[^A-Za-z0-9]$/.test(v) ? `\u2068${v}\u2069` : v;
+
 export function translate(lang: Lang, key: string, vars?: Vars): string {
-  const src = lang === "ar" ? (AR as Record<string, string>)[key] ?? key : key;
-  return interpolate(src, vars);
+  if (lang !== "ar") return interpolate(key, vars);
+  const src = (AR as Record<string, string>)[key];
+  if (src === undefined) return interpolate(key, vars); // shown in English, unchanged
+  return isolateQuantities(interpolate(src, vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, isolateVar(v)]))));
 }
 
 // Module-level current language, so plain helpers (format.ts, toasts) follow the UI.

@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Inbox, Loader2, RotateCw, X, XCircle } from "lucide-react";
 import type { PlanStatus } from "../data/types";
-import { tr } from "../i18n/core";
+import { dirOf, getLang, tr } from "../i18n/core";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -76,8 +76,16 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
 }
 
 // ── Delta & stats ─────────────────────────────────────────────────────────
+/** A Latin run (value + unit, product code, "61 → 70 h") that must read left to right inside Arabic text. */
+export const Ltr = ({ children, className }: { children: ReactNode; className?: string }) => <bdi dir="ltr" className={className}>{children}</bdi>;
+/** Figure and unit side by side: "135 kW" in both languages; a translated unit follows the text direction instead. */
+export const Figure = ({ unit, children, className }: { unit?: string; children: ReactNode; className?: string }) => (
+  <span dir={unit && /[\u0600-\u06ff]/.test(unit) ? undefined : "ltr"} className={cx("inline-flex items-baseline", className)}>{children}</span>
+);
+
 /** good = direction that is favourable (e.g. "down" for cost). */
 export function Delta({ value, good = "down", suffix = "%", d = 1, className }: { value: number; good?: "down" | "up"; suffix?: string; d?: number; className?: string }) {
+  if (!Number.isFinite(value)) return null; // the source has no figure to compare
   const flat = Math.abs(value) < 0.05;
   const favourable = flat ? null : (value < 0) === (good === "down");
   return (
@@ -85,7 +93,7 @@ export function Delta({ value, good = "down", suffix = "%", d = 1, className }: 
       flat ? "bg-white/[.04] text-muted ring-white/[.06]" : favourable ? "bg-lime/[.09] text-lime ring-lime/20" : "bg-amber/[.09] text-amber ring-amber/25", className)}
       title={tr(flat ? "No change" : favourable ? "Favourable change" : "Unfavourable change")}>
       {!flat && <svg viewBox="0 0 8 8" className={cx("h-[7px] w-[7px]", value > 0 && "rotate-180")} aria-hidden><path d="M4 7 0.5 1h7z" fill="currentColor" /></svg>}
-      {value > 0 ? "+" : value < 0 ? "−" : "±"}{Math.abs(value).toFixed(d)}{suffix}
+      <bdi dir="ltr">{value > 0 ? "+" : value < 0 ? "−" : "±"}{Math.abs(value).toFixed(d)}{suffix}</bdi>
     </span>
   );
 }
@@ -94,9 +102,11 @@ export function Stat({ label, value, unit, delta, foot, accent }: { label: strin
   return (
     <div className="min-w-0">
       <div className="text-[12px] text-muted">{label}</div>
-      <div className="mt-2 flex items-baseline gap-1.5">
-        <span className={cx("num text-[26px] font-semibold leading-none tracking-[-0.02em]", accent ? "text-lime" : "text-ink")}>{value}</span>
-        {unit && <span className="text-xs text-muted">{unit}</span>}
+      <div className="mt-2">
+        <Figure unit={unit} className="gap-1.5">
+          <span className={cx("num text-[26px] font-semibold leading-none tracking-[-0.02em]", accent ? "text-lime" : "text-ink")}>{value}</span>
+          {unit && <span className="text-xs text-muted">{unit}</span>}
+        </Figure>
       </div>
       {(delta || foot) && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">{delta}{foot}</div>}
     </div>
@@ -236,15 +246,18 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
 export function Slider({ label, value, onChange, min = 0, max = 1, step = 0.05, display }:
   { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; display?: string }) {
   const pct = ((value - min) / (max - min)) * 100;
+  // The native thumb starts at the inline-start edge (right in RTL) and its 16 px travel inside the track; the fill follows its centre.
+  const fill = `calc(${pct}% + ${(8 - pct * 0.16).toFixed(2)}px)`;
+  const towards = dirOf(getLang()) === "rtl" ? "left" : "right";
   return (
     <div>
       <div className="mb-2 flex items-center justify-between text-xs">
         <span className="font-medium text-soft">{label}</span>
-        <span className="num font-mono text-ink">{display ?? value.toFixed(2)}</span>
+        <bdi dir="ltr" className="num font-mono text-ink">{display ?? value.toFixed(2)}</bdi>
       </div>
       <input type="range" aria-label={label} aria-valuetext={display ?? value.toFixed(2)} min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))}
         className="h-1.5 w-full cursor-pointer appearance-none rounded-full"
-        style={{ background: `linear-gradient(90deg, #c6f432 ${pct}%, #2e342e ${pct}%)` }} />
+        style={{ background: `linear-gradient(to ${towards}, #c6f432 ${fill}, #2e342e ${fill})` }} />
     </div>
   );
 }

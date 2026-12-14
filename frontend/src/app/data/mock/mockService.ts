@@ -3,6 +3,7 @@ import type { AuditEvent, Changeover, Decision, Plan, PlanStatus, PlanSummary, R
 import { type KV, loadVersioned, removeKey, safeStorage, saveVersioned } from "../storage";
 import { AGENTS, DOWNTIMES, MACHINES, MATERIALS, ORDERS, PRODUCTS, ROUTINGS, SITE, TARIFF, bandAt } from "./dataset";
 import { buildSchedule, explain, summarize, validate } from "./engine";
+import { setHorizonStart } from "../../lib/format";
 import { PRESETS } from "../presets";
 import { MissionRunError } from "../pipeline";
 
@@ -60,6 +61,7 @@ export function createMockService(opts: MockServiceOptions = {}): DataService & 
   const storage = opts.kv ? { kv: opts.kv, persistent: opts.persistent ?? true } : safeStorage();
   const now = opts.now ?? Date.now;
   const rnd = opts.random ?? Math.random;
+  setHorizonStart(SITE.horizonStart);
   const iso = (t = now()) => new Date(t).toISOString();
   const ago = (h: number) => iso(now() - h * 3600e3);
 

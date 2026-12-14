@@ -45,9 +45,22 @@ test("corrupted or future settings fall back to defaults", () => {
 test("sanitize repairs bad fields individually and clamps ranges", () => {
   const s = sanitizeSettings({ workspaceName: "", reviewer: 5, workers: 999, timeLimitS: -1, demoLatencyMs: "fast", defaultWeights: { cost: 2, energy: "x" }, compact: true });
   assert.equal(s.workspaceName, DEFAULT_SETTINGS.workspaceName);
-  assert.equal(s.reviewer, DEFAULT_SETTINGS.reviewer);
+  assert.equal(s.reviewer, "");
   assert.equal(s.workers, 16); assert.equal(s.timeLimitS, 5);
   assert.equal(s.demoLatencyMs, DEFAULT_SETTINGS.demoLatencyMs);
   assert.equal(s.defaultWeights.cost, 1); assert.equal(s.defaultWeights.energy, DEFAULT_SETTINGS.defaultWeights.energy);
   assert.equal(s.compact, true);
+});
+
+test("no reviewer identity is shipped, and the old demo default is cleared once without touching other settings", () => {
+  assert.equal(DEFAULT_SETTINGS.reviewer, "");
+  const stored = (v: number, data: object) => { const kv = memoryKV(); kv.setItem(SETTINGS_KEY, JSON.stringify({ v, savedAt: "2026-12-01T00:00:00Z", data })); return kv; };
+  const old = loadSettings(stored(2, { ...DEFAULT_SETTINGS, reviewer: "R. Khalil", workspaceName: "My plant", timeLimitS: 45 })).settings;
+  assert.deepEqual([old.reviewer, old.workspaceName, old.timeLimitS], ["", "My plant", 45]);
+  assert.equal(loadSettings(stored(2, { ...DEFAULT_SETTINGS, reviewer: "Lina H." })).settings.reviewer, "Lina H.");
+  const kv = memoryKV(); kv.setItem(LEGACY_SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, reviewer: "R. Khalil" }));
+  assert.equal(loadSettings(kv).settings.reviewer, "");
+  // a name entered from now on is the user's own choice and stays
+  const chosen = memoryKV(); saveSettings(chosen, { ...DEFAULT_SETTINGS, reviewer: "R. Khalil" });
+  assert.equal(loadSettings(chosen).settings.reviewer, "R. Khalil");
 });

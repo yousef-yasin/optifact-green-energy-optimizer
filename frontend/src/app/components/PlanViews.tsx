@@ -1,7 +1,7 @@
 import type { Plan } from "../data/types";
-import { COMPARE_ROWS, SOLVER_QUALITY_COPY, solverQuality, tradeOffs } from "../lib/planInsights";
+import { COMPARE_ROWS, SOLVER_QUALITY_COPY, changeOf, rowLabel, solverQuality, tradeOffs } from "../lib/planInsights";
 import { deltaPct, fmt } from "../lib/format";
-import { CheckIcon, Delta, cx } from "./ui";
+import { CheckIcon, Delta, Ltr, cx } from "./ui";
 import { getLang, tr } from "../i18n/core";
 
 export { COMPARE_ROWS } from "../lib/planInsights";
@@ -24,7 +24,7 @@ export function CompareTable({ plan, compact }: { plan: Plan; compact?: boolean 
             const a = r.get(plan.baseline.kpis), b = r.get(plan.optimized.kpis);
             return (
               <tr key={r.label} className="border-b border-line/60 last:border-0">
-                <td className="py-2.5 pe-3 text-soft">{tr(r.label)} {r.unit && <span className="text-faint">· {r.unit}</span>}</td>
+                <td className="py-2.5 pe-3 text-soft">{rowLabel(r, plan.optimized.kpis)} {r.unit && <span className="text-faint">· {r.unit}</span>}</td>
                 <td className="num py-2.5 pe-3 text-end font-mono text-muted">{fmt(a, r.d ?? 0)}</td>
                 <td className="num py-2.5 pe-3 text-end font-mono text-ink">{fmt(b, r.d ?? 0)}</td>
                 <td className="py-2.5 text-end"><Delta value={r.abs ? b - a : deltaPct(a, b)} good={r.good} suffix={r.abs ? " pp" : "%"} /></td>
@@ -51,7 +51,7 @@ export function ValidationList({ plan }: { plan: Plan }) {
             <CheckIcon ok={c.passed} />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-ink">{tr(c.name)}</div>
-              {c.note && <div className={cx("text-xs", c.passed ? "text-muted" : "text-bad")}>{c.note}</div>}
+              {c.note && <div dir="auto" className={cx("text-xs", c.passed ? "text-muted" : "text-bad")}>{c.note}</div>}
             </div>
             <span className="num font-mono text-[11px] text-faint">{c.checked}</span>
           </li>
@@ -61,15 +61,19 @@ export function ValidationList({ plan }: { plan: Plan }) {
   );
 }
 
+/** Labels engine-written English text in a non-English UI. */
+export const EnglishNote = () => getLang() === "en" ? null : (
+  <p className="mb-2.5 text-[11px] text-faint" data-testid="explanation-lang-note">{tr("Generated in English by the planning engine and shown unchanged — figures are not re-translated to avoid altering them.")}</p>
+);
+
 /**
  * The narrative is generated in English (by the backend, or by the mock engine) with numbers embedded in free text; there is no
  * safe localization mechanism for it, so it is shown verbatim, marked as English (lang/dir) and labelled in non-English UIs.
  */
 export function Explanation({ plan }: { plan: Plan }) {
-  const foreign = getLang() !== "en";
   return (
     <div>
-      {foreign && <p className="mb-2.5 text-[11px] text-faint" data-testid="explanation-lang-note">{tr("Generated in English by the planning engine and shown unchanged — figures are not re-translated to avoid altering them.")}</p>}
+      <EnglishNote />
       <ul className="space-y-2.5" lang="en" dir="ltr">
       {plan.explanation.map((t, i) => (
         <li key={i} className="flex gap-3 text-sm leading-relaxed text-soft">
@@ -99,10 +103,22 @@ export function SolverDetails({ plan }: { plan: Plan }) {
         <p className="mt-1 text-xs leading-relaxed text-soft">{tr(copy.body, { gap: s.gapPct != null ? fmt(s.gapPct, 1) : "" })}</p>
       </div>
       {q !== "not_run" && <><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
-        {items.map(([k, v]) => <div key={k}><dt className="text-faint">{k}</dt><dd className="num mt-0.5 font-mono text-ink">{v}</dd></div>)}
+        {items.map(([k, v]) => <div key={k}><dt className="text-faint">{k}</dt><dd className="num mt-0.5 font-mono text-ink"><Ltr>{v}</Ltr></dd></div>)}
       </dl>
       <p className="mt-2.5 text-[11px] text-faint">{tr("Lower objective is better. It combines the weighted cost, energy, waste and peak terms in the solver's internal units.")}</p></>}
     </div>
+  );
+}
+
+/** ▲/▼ shows which way the number moved; the word and colour say whether that is better or worse. */
+export function ChangeTag({ metric, baseline, optimized }: { metric: string; baseline: number; optimized: number }) {
+  const change = changeOf(COMPARE_ROWS.find((r) => r.key === metric)?.good ?? "down", baseline, optimized);
+  if (change === "same") return null;
+  const label = change === "improved" ? tr("Improved") : tr("Worse");
+  return (
+    <span data-change={change} className={cx("ms-2 inline-flex items-center gap-1 text-[11px]", change === "improved" ? "text-lime" : "text-amber")}>
+      <span aria-hidden>{optimized > baseline ? "▲" : "▼"}</span>{label}
+    </span>
   );
 }
 
@@ -116,7 +132,8 @@ export function TradeOffs({ plan }: { plan: Plan }) {
       <ul className="mt-1.5 space-y-1 text-xs text-soft">
         {list.map((t) => (
           <li key={t.key} data-key={t.key}>
-            {tr(t.label)}: <span className="num font-mono">{fmt(t.baseline, t.d)}</span> → <span className="num font-mono text-amber">{fmt(t.optimized, t.d)}</span>{t.unit && ` ${t.unit}`}
+            {rowLabel(t, plan.optimized.kpis)}: <Ltr className="num font-mono">{fmt(t.baseline, t.d)} → <span className="text-amber">{fmt(t.optimized, t.d)}</span>{t.unit && ` ${t.unit}`}</Ltr>
+            <ChangeTag metric={t.key} baseline={t.baseline} optimized={t.optimized} />
           </li>
         ))}
       </ul>

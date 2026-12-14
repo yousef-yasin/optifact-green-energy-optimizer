@@ -7,9 +7,9 @@ import { data } from "../data/service";
 import type { Machine, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
 import { machineColor } from "../lib/colors";
-import { deltaPct, fmt, hourLabel } from "../lib/format";
+import { deltaPct, fmt, hourLabel, hourRange } from "../lib/format";
 import { ChartTooltip } from "../components/charts";
-import { Badge, Delta, Drawer, EmptyState, ErrorState, Meter, PageHeader, PageSkeleton, Panel, Segmented, Stat, cx, inputCls } from "../components/ui";
+import { Badge, Delta, Drawer, EmptyState, ErrorState, Ltr, Meter, PageHeader, PageSkeleton, Panel, Segmented, Stat, cx, inputCls } from "../components/ui";
 import type { Reference } from "../data/service";
 
 type StageF = "ALL" | "FORMING" | "FINISHING";
@@ -23,8 +23,8 @@ function AssetDetail({ m, plan, ref_ }: { m: Machine; plan: Plan; ref_: Referenc
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex flex-wrap items-center gap-2"><Badge>{tr(m.stage === "FORMING" ? "Forming" : "Finishing")}</Badge><Badge>{m.technology}</Badge><Badge>{tr("Since {year}", { year: m.year })}</Badge></div>
-        <h3 className="mt-3 text-lg font-semibold">{m.name}</h3>
+        <div className="flex flex-wrap items-center gap-2"><Badge>{tr(m.stage === "FORMING" ? "Forming" : "Finishing")}</Badge><Badge><bdi>{tr(m.technology)}</bdi></Badge><Badge>{tr("Since {year}", { year: m.year })}</Badge></div>
+        <h3 className="mt-3 text-lg font-semibold"><bdi>{tr(m.name)}</bdi></h3>
       </div>
       <div className="grid grid-cols-3 gap-4 rounded-xl border border-line bg-base/60 p-4">
         <Stat label={tr("Nominal")} value={m.nominalKw} unit="kW" />
@@ -33,13 +33,13 @@ function AssetDetail({ m, plan, ref_ }: { m: Machine; plan: Plan; ref_: Referenc
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Stat label={tr("Energy · 72 h plan")} value={fmt(k.machineKwh[m.id])} unit="kWh" delta={<Delta value={deltaPct(b.machineKwh[m.id], k.machineKwh[m.id])} />} foot={tr("vs baseline")} />
-        <Stat label={tr("Utilization")} value={k.machineUtilPct[m.id].toFixed(0)} unit="%" delta={<Delta value={k.machineUtilPct[m.id] - b.machineUtilPct[m.id]} good="up" suffix=" pp" />} />
+        <Stat label={tr("Utilization")} value={fmt(k.machineUtilPct[m.id])} unit="%" delta={<Delta value={k.machineUtilPct[m.id] - b.machineUtilPct[m.id]} good="up" suffix=" pp" />} />
       </div>
       <div>
         <div className="mb-2 text-xs font-medium text-soft">{tr("Planned hourly load")}</div>
         <div className="h-36" dir="ltr">
           <ResponsiveContainer>
-            <BarChart data={hourly} margin={{ top: 4, right: 0, bottom: 0, left: -24 }} barCategoryGap={1}>
+            <BarChart data={hourly} margin={{ top: 4, right: 0, bottom: 0, left: -12 }} barCategoryGap={1}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="hour" tickLine={false} axisLine={false} ticks={[0, 24, 48]} tickFormatter={(h: number) => hourLabel(h)} />
               <YAxis tickLine={false} axisLine={false} />
@@ -70,7 +70,7 @@ function AssetDetail({ m, plan, ref_ }: { m: Machine; plan: Plan; ref_: Referenc
         {dts.length === 0 ? <p className="text-sm text-muted">{tr("No maintenance or staffing gaps in the horizon.")}</p> : (
           <ul className="space-y-2">{dts.map((d) => (
             <li key={d.start} className="flex items-center justify-between gap-3 rounded-lg bg-base/60 px-3 py-2 text-sm">
-              <span className="text-soft">{tr(d.description)}</span><span className="whitespace-nowrap font-mono text-xs text-muted" dir="ltr">{hourLabel(d.start)} – {hourLabel(d.end, false)}</span>
+              <span className="text-soft">{tr(d.description)}</span><span className="whitespace-nowrap font-mono text-xs text-muted">{hourRange(d.start, d.end)}</span>
             </li>))}
           </ul>
         )}
@@ -93,8 +93,8 @@ export default function Assets() {
     const k = plan.optimized.kpis;
     return ref.machines
       .filter((m) => stage === "ALL" || m.stage === stage)
-      .filter((m) => `${m.id} ${m.name} ${m.technology}`.toLowerCase().includes(q.trim().toLowerCase()))
-      .sort((a, b) => sort === "energy" ? k.machineKwh[b.id] - k.machineKwh[a.id] : sort === "util" ? k.machineUtilPct[b.id] - k.machineUtilPct[a.id] : sort === "age" ? a.year - b.year : a.id.localeCompare(b.id));
+      .filter((m) => `${m.id} ${m.name} ${m.technology} ${tr(m.name)} ${tr(m.technology)}`.toLowerCase().includes(q.trim().toLowerCase()))
+      .sort((a, b) => sort === "energy" ? (k.machineKwh[b.id] ?? -1) - (k.machineKwh[a.id] ?? -1) : sort === "util" ? (k.machineUtilPct[b.id] ?? -1) - (k.machineUtilPct[a.id] ?? -1) : sort === "age" ? a.year - b.year : a.id.localeCompare(b.id));
   }, [res.data, stage, q, sort]);
 
   if (res.error) return <ErrorState message={res.error} empty={res.empty} onRetry={res.reload} />;
@@ -103,7 +103,7 @@ export default function Assets() {
   const k = plan.optimized.kpis, b = plan.baseline.kpis;
   const installed = ref.machines.reduce((a, m) => a + m.nominalKw, 0);
   const bars = ref.machines.map((m) => ({ id: m.id, baseline: b.machineKwh[m.id], optimized: k.machineKwh[m.id] }));
-  const maxBar = Math.max(...bars.flatMap((x) => [x.baseline, x.optimized]));
+  const maxBar = Math.max(1, ...bars.flatMap((x) => [x.baseline ?? 0, x.optimized ?? 0]));
   const selected = ref.machines.find((m) => m.id === sel);
 
   return (
@@ -139,18 +139,18 @@ export default function Assets() {
               <li key={m.id}>
                 <button onClick={() => setSel(m.id)} className="group grid w-full grid-cols-[1fr_auto] items-center gap-4 px-5 py-4 text-start transition-colors hover:bg-white/[.025] md:grid-cols-[minmax(220px,1.4fr)_1fr_1fr_120px]">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-base font-mono text-[10px] font-semibold tracking-wider transition group-hover:border-white/15" style={{ color: machineColor(m.id), boxShadow: `inset 0 -2px 0 ${machineColor(m.id)}` }} aria-hidden>{m.stage === "FORMING" ? "FRM" : "FIN"}</span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-base font-mono text-[10px] font-semibold uppercase tracking-wider transition group-hover:border-white/15" style={{ color: machineColor(m.id), boxShadow: `inset 0 -2px 0 ${machineColor(m.id)}` }} aria-hidden>{tr(m.stage === "FORMING" ? "FRM" : "FIN")}</span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2"><span className="font-mono text-sm text-ink">{m.id}</span>{m.year < 2012 && <Badge tone="amber">{tr("Legacy")}</Badge>}</div>
-                      <div className="truncate text-xs text-muted">{m.name} · {m.technology}</div>
+                      <div className="truncate text-xs text-muted"><bdi>{tr(m.name)}</bdi> · <bdi>{tr(m.technology)}</bdi></div>
                     </div>
                   </div>
                   <div className="hidden md:block">
-                    <div className="mb-1.5 flex justify-between text-[11px] text-muted"><span>{tr("Utilization")}</span><span className="num text-soft">{k.machineUtilPct[m.id].toFixed(0)}%</span></div>
-                    <Meter value={k.machineUtilPct[m.id]} segments={20} tone={k.machineUtilPct[m.id] < 30 ? "amber" : "lime"} label={tr("{id} utilization", { id: m.id })} />
+                    <div className="mb-1.5 flex justify-between text-[11px] text-muted"><span>{tr("Utilization")}</span><span className="num text-soft">{fmt(k.machineUtilPct[m.id])}%</span></div>
+                    <Meter value={k.machineUtilPct[m.id] ?? 0} segments={20} tone={k.machineUtilPct[m.id] < 30 ? "amber" : "lime"} label={tr("{id} utilization", { id: m.id })} />
                   </div>
-                  <div className="hidden text-sm md:block"><span className="num font-mono text-ink">{fmt(k.machineKwh[m.id])}</span> <span className="text-xs text-faint">kWh</span> <Delta className="ms-1" value={deltaPct(b.machineKwh[m.id], k.machineKwh[m.id])} /></div>
-                  <div className="flex items-center justify-end gap-3 text-end"><span><span className="num font-mono text-sm text-soft">{m.nominalKw}</span> <span className="text-xs text-faint">kW</span></span><ChevronRight className="h-4 w-4 text-faint transition group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 group-hover:text-lime rtl:-scale-x-100" aria-hidden /></div>
+                  <div className="hidden text-sm md:block"><Ltr><span className="num font-mono text-ink">{fmt(k.machineKwh[m.id])}</span> <span className="text-xs text-faint">kWh</span></Ltr> <Delta className="ms-1" value={deltaPct(b.machineKwh[m.id], k.machineKwh[m.id])} /></div>
+                  <div className="flex items-center justify-end gap-3 text-end"><Ltr><span className="num font-mono text-sm text-soft">{m.nominalKw}</span> <span className="text-xs text-faint">kW</span></Ltr><ChevronRight className="h-4 w-4 text-faint transition group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 group-hover:text-lime rtl:-scale-x-100" aria-hidden /></div>
                 </button>
               </li>
             ))}
@@ -164,8 +164,8 @@ export default function Assets() {
             <div key={x.id} className="group grid grid-cols-[56px_1fr_auto] items-center gap-3 text-xs sm:grid-cols-[56px_1fr_150px]">
               <span className="font-mono text-soft">{x.id}</span>
               <div className="relative space-y-[3px]">
-                <div className="h-[7px] rounded-e-[4px] rounded-s-[1px] bg-white/[.14] transition-all" style={{ width: `${(x.baseline / maxBar) * 100}%` }} title={tr("Baseline {v} kWh", { v: fmt(x.baseline) })} />
-                <div className="h-[7px] rounded-e-[4px] rounded-s-[1px] bg-lime transition-all group-hover:shadow-[0_0_10px_rgba(198,244,50,.35)]" style={{ width: `${(x.optimized / maxBar) * 100}%` }} title={tr("Active plan {v} kWh", { v: fmt(x.optimized) })} />
+                <div className="h-[7px] rounded-e-[4px] rounded-s-[1px] bg-white/[.14] transition-all" style={{ width: `${((x.baseline ?? 0) / maxBar) * 100}%` }} title={tr("Baseline {v} kWh", { v: fmt(x.baseline) })} />
+                <div className="h-[7px] rounded-e-[4px] rounded-s-[1px] bg-lime transition-all group-hover:shadow-[0_0_10px_rgba(198,244,50,.35)]" style={{ width: `${((x.optimized ?? 0) / maxBar) * 100}%` }} title={tr("Active plan {v} kWh", { v: fmt(x.optimized) })} />
               </div>
               <span className="flex items-center justify-end gap-2"><span className="num font-mono text-ink">{fmt(x.optimized)}</span><Delta value={deltaPct(x.baseline, x.optimized)} /></span>
             </div>

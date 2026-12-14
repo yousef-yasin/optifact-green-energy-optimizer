@@ -1,20 +1,36 @@
-import { SITE } from "../data/mock/dataset";
 import { getLang, localeOf, tr } from "../i18n/core";
 
 export const fmt = (v: number | null | undefined, d = 0) =>
   v === null || v === undefined || Number.isNaN(v) ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export const signedPct = (v: number, d = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}%`;
-export const signed = (v: number, d = 0) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v), d)}`;
+/** Keep a signed number or unit in left-to-right order inside Arabic text ("−17.4%", not "17.4%−"). */
+export const ltr = (s: string) => `\u2066${s}\u2069`;
+
+export const signedPct = (v: number, d = 1) => ltr(`${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}%`);
+export const signed = (v: number, d = 0) => ltr(`${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v), d)}`);
 export const deltaPct = (from: number, to: number) => (from === 0 ? 0 : ((to - from) / from) * 100);
 
-const start = new Date(SITE.horizonStart).getTime();
-export const hourDate = (h: number) => new Date(start + h * 3600e3);
-export const hourLabel = (h: number, withDay = true) => {
-  const d = hourDate(h);
-  const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  return withDay ? `${d.toLocaleDateString(localeOf(getLang()), { weekday: "short" })} ${t}` : t;
+/**
+ * Calendar start of the planning horizon, set by the active data source from the plant it loaded.
+ * Until it is known (or when the source has none) hours are labelled "Day 1 06:00": a weekday is never invented.
+ */
+let start: number | null = null;
+export const setHorizonStart = (iso: string | null | undefined) => {
+  const t = iso ? new Date(iso).getTime() : NaN;
+  start = Number.isNaN(t) ? null : t;
 };
+const pad = (n: number) => String(n).padStart(2, "0");
+const timeOf = (h: number) => {
+  if (start === null) return `${pad(Math.floor(h) % 24)}:${pad(Math.round((h % 1) * 60))}`;
+  const d = new Date(start + h * 3600e3);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+export const dayLabel = (h: number) => start === null
+  ? tr("Day {n}", { n: Math.floor(h / 24) + 1 })
+  : new Date(start + h * 3600e3).toLocaleDateString(localeOf(getLang()), { weekday: "short" });
+export const hourLabel = (h: number, withDay = true) => (withDay ? `${dayLabel(h)} ${timeOf(h)}` : timeOf(h));
+/** "Mon 13:00–17:00": the two times stay in left-to-right order inside Arabic text. */
+export const hourRange = (a: number, b: number) => `${dayLabel(a)} ${ltr(`${timeOf(a)}–${timeOf(b)}`)}`;
 
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString(localeOf(getLang()), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });

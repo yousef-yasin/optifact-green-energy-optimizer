@@ -2,25 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { data, type Telemetry } from "../data/service";
-import { TARIFF, bandAt, productById } from "../data/mock/dataset";
 import type { MachineState, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
-import { machineStateAt, planStatusSentence } from "../lib/planInsights";
-import { tr } from "../i18n/core";
+import { machineStateAt, planStatusSentence, rowLabel } from "../lib/planInsights";
+import { dirOf, getLang, tr } from "../i18n/core";
+import { detailLabel, eventLabel } from "../lib/audit";
+import { nextTariffChange, priceText, startClock, tariffAt } from "../lib/plant";
 import { useT } from "../i18n/I18nProvider";
 import { BAND_LABEL, deltaPct, fmt, hourLabel, relTime } from "../lib/format";
 import { BAND_SOLID, SERIES } from "../lib/colors";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
-import { Button, CountUp, Delta, ErrorState, Meter, Micro, MockTag, PageHeader, PageSkeleton, Panel, Segmented, Spark, StateIndicator, StatusBadge, cx } from "../components/ui";
+import { Button, CountUp, Delta, ErrorState, Figure, Ltr, Meter, Micro, MockTag, PageHeader, PageSkeleton, Panel, Segmented, Spark, StateIndicator, StatusBadge, cx } from "../components/ui";
 
 const STATE_ORDER: MachineState[] = ["RUNNING", "CHANGEOVER", "IDLE", "MAINTENANCE", "UNSTAFFED"];
-
-/** Next tariff change after `hour` (horizon hours). */
-function nextBandChange(hour: number) {
-  const cur = bandAt(hour).band;
-  for (let h = hour + 1; h < hour + 25; h++) if (bandAt(h).band !== cur) return { at: h, band: bandAt(h) };
-  return null;
-}
 
 /** Two thin comparison bars (baseline vs plan) split by parts — used in KPI tiles. */
 function SplitBars({ rows, legend }: { rows: { label: string; parts: { v: number; color: string; name: string }[] }[]; legend: { name: string; color: string }[] }) {
@@ -73,8 +67,9 @@ export default function Overview() {
   const installedKw = ref.machines.reduce((t, m) => t + m.nominalKw, 0);
   const released = p.status === "EXECUTED";
 
-  const band = bandAt(hour);
-  const next = nextBandChange(hour);
+  const start = startClock(ref.site.horizonStart);
+  const band = tariffAt(ref.tariff, hour, start), price = priceText(band);
+  const next = nextTariffChange(ref.tariff, hour, start);
   const load = tel?.totalKw ?? p.optimized.hourly[hour]?.kw ?? 0;
   const counts = STATE_ORDER.map((s) => ({ s, n: states.filter((x) => x.state === s).length })).filter((x) => x.n);
   const byStatus = (st: string) => plans.data?.filter((x) => x.status === st).length ?? 0;
@@ -99,8 +94,10 @@ export default function Overview() {
               <Micro>{hourLabel(hour)}</Micro>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="num text-[52px] font-semibold leading-none tracking-[-0.035em] text-ink"><CountUp value={load} format={(n) => fmt(n)} /></span>
-              <span className="text-lg text-muted">kW</span>
+              <Figure className="gap-2">
+                <span className="num text-[52px] font-semibold leading-none tracking-[-0.035em] text-ink"><CountUp value={load} format={(n) => fmt(n)} /></span>
+                <span className="text-lg text-muted">kW</span>
+              </Figure>
               <span className="ms-auto text-end text-[11px] leading-tight text-faint">{tr("of {kw} kW", { kw: fmt(installedKw) })}<br />{tr("installed")}</span>
             </div>
             <div className="mt-4">
@@ -109,15 +106,18 @@ export default function Overview() {
             </div>
             <div className="mt-4">
               <Spark values={trend} height={40} label={tr("Plant load over the last {n} samples", { n: trend.length })} />
-              <div className="mt-1 flex justify-between text-[10.5px] text-faint"><span>{tr("−12 h (plan)")}</span><span>{tr(data.source === "api" ? "planned" : "live, simulated")}</span></div>
+              {/* the time axis runs left to right in both languages, so its end labels must too */}
+              <div dir="ltr" className="mt-1 flex justify-between text-[10.5px] text-faint"><span dir="auto">{tr("−12 h (plan)")}</span><span dir="auto">{tr(data.source === "api" ? "planned" : "live, simulated")}</span></div>
             </div>
           </div>
           {/* savings */}
           <div className="p-5 sm:p-6">
             <div className="text-xs text-muted">{tr("Simulated savings vs baseline · 72 h")}</div>
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="num text-[44px] font-semibold leading-none tracking-[-0.03em] text-lime drop-shadow-[0_0_24px_rgba(198,244,50,.25)]"><CountUp value={b.costJod - k.costJod} format={(n) => fmt(n)} /></span>
-              <span className="text-muted">JOD</span>
+              <Figure className="gap-2">
+                <span className="num text-[44px] font-semibold leading-none tracking-[-0.03em] text-lime drop-shadow-[0_0_24px_rgba(198,244,50,.25)]"><CountUp value={b.costJod - k.costJod} format={(n) => fmt(n)} /></span>
+                <span className="text-muted">JOD</span>
+              </Figure>
               <Delta className="ms-1" value={deltaPct(b.costJod, k.costJod)} />
             </div>
             <dl className="mt-5 space-y-2.5 text-[13px]">
@@ -127,7 +127,7 @@ export default function Overview() {
                 { l: tr("Less material waste"), v: `${fmt(b.wasteKg - k.wasteKg)} kg`, r: (b.wasteKg - k.wasteKg) / b.wasteKg },
               ].map((x) => (
                 <div key={x.l} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
-                  <dt className="text-muted">{x.l}</dt><dd className="num font-mono text-ink">{x.v}</dd>
+                  <dt className="text-muted">{x.l}</dt><dd className="num font-mono text-ink"><Ltr>{x.v}</Ltr></dd>
                   <div className="col-span-2 h-[3px] overflow-hidden rounded-full bg-white/[.05]"><div className="h-full rounded-full bg-lime/70" style={{ width: `${Math.max(2, Math.min(100, x.r * 100))}%` }} /></div>
                 </div>
               ))}
@@ -137,23 +137,24 @@ export default function Overview() {
           <div className="p-5 sm:p-6">
             <div className="text-xs text-muted">{tr("Tariff window")}</div>
             <div className="mt-3 flex items-baseline gap-3">
-              <span className={cx("text-[30px] font-semibold leading-none tracking-[-0.02em]", band.band === "PEAK" ? "text-amber" : band.band === "OFF_PEAK" ? "text-lime" : "text-ink")}>{BAND_LABEL[band.band]}</span>
-              <span className="num font-mono text-sm text-soft">{band.price.toFixed(3)} <span className="text-faint">JOD/kWh</span></span>
+              <span className={cx("text-[30px] font-semibold leading-none tracking-[-0.02em]", band?.band === "PEAK" ? "text-amber" : band?.band === "OFF_PEAK" ? "text-lime" : "text-ink")}>{band ? BAND_LABEL[band.band] : tr("Unavailable")}</span>
+              {band && <span className="num font-mono text-sm text-soft">{price ? <Ltr>{price} <span className="text-faint">JOD/kWh</span></Ltr> : tr("price unavailable")}</span>}
             </div>
             <div className="mt-5" aria-label={tr("24 hour tariff bands with the current hour marked")} dir="ltr">
               <div className="relative">
-                <div className="absolute -top-2.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-ink transition-[left] duration-700" style={{ left: `${((hour % 24) + 0.5) / 24 * 100}%` }} aria-hidden />
-                <div className="flex h-3 overflow-hidden rounded-[4px]">
-                  {TARIFF.map((t) => (
-                    <div key={t.start} className="border-e-2 border-panel last:border-e-0" style={{ width: `${((t.end - t.start) / 24) * 100}%`, background: BAND_SOLID[t.band], opacity: t.band === "SHOULDER" ? 0.9 : 0.85 }} title={`${BAND_LABEL[t.band]} ${t.start}:00–${t.end}:00 · ${t.price.toFixed(3)} JOD/kWh`} />
+                <div className="absolute -top-2.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-ink transition-[left] duration-700" style={{ left: `${(((start + hour) % 24) + 0.5) / 24 * 100}%` }} aria-hidden />
+                {/* each period sits at its own clock hours, so hours the tariff does not cover stay empty */}
+                <div className="relative h-3 overflow-hidden rounded-[4px] bg-white/[.04]" data-testid="tariff-bar">
+                  {ref.tariff.map((t) => (
+                    <div key={t.start} className="absolute inset-y-0 border-e-2 border-panel last:border-e-0" style={{ insetInlineStart: `${(t.start / 24) * 100}%`, width: `${((t.end - t.start) / 24) * 100}%`, background: BAND_SOLID[t.band], opacity: t.band === "SHOULDER" ? 0.9 : 0.85 }} title={`${BAND_LABEL[t.band]} · ${t.start}:00–${t.end}:00 · ${priceText(t) ?? "—"} JOD/kWh`} />
                   ))}
                 </div>
               </div>
               <div className="mt-1.5 flex justify-between font-mono text-[9.5px] text-faint"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs">
-              <div><div className="text-faint">{tr("Next change")}</div><div className="mt-0.5 text-soft">{next ? <>{BAND_LABEL[next.band.band]} {tr("at")} <span className="num font-mono">{String(next.at % 24).padStart(2, "0")}:00</span></> : "—"}</div></div>
-              <div><div className="text-faint">{tr("Energy so far today")}</div><div className="num mt-0.5 font-mono text-soft">{fmt(todayKwh)} kWh</div></div>
+              <div><div className="text-faint">{tr("Next change")}</div><div className="mt-0.5 text-soft">{next ? <>{BAND_LABEL[next.period.band]} {tr("at")} <span className="num font-mono">{String(Math.floor(next.clock)).padStart(2, "0")}:00</span></> : tr(band ? "No change in 24 h" : "Unavailable")}</div></div>
+              <div><div className="text-faint">{tr("Energy so far today")}</div><div className="num mt-0.5 font-mono text-soft"><Ltr>{fmt(todayKwh)} kWh</Ltr></div></div>
             </div>
           </div>
         </div>
@@ -162,7 +163,7 @@ export default function Overview() {
       {/* ── KPI tiles ───────────────────────────────────────────────────── */}
       <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 xl:grid-cols-4" role="list" aria-label={tr("Key indicators, 72 hour plan")}>
         {[
-          { label: tr("Energy · 72 h plan"), v: k.totalKwh, f: (n: number) => fmt(n), unit: "kWh", d: deltaPct(b.totalKwh, k.totalKwh), foot: [tr("Max demand"), `${fmt(k.maxDemandKw)} kW`, deltaPct(b.maxDemandKw, k.maxDemandKw)] as const,
+          { label: tr("Energy · 72 h plan"), v: k.totalKwh, f: (n: number) => fmt(n), unit: "kWh", d: deltaPct(b.totalKwh, k.totalKwh), foot: [rowLabel({ key: "maxDemandKw", label: "Max demand" }, k), `${fmt(k.maxDemandKw)} kW`, deltaPct(b.maxDemandKw, k.maxDemandKw)] as const,
             viz: <Spark values={p.optimized.hourly.map((x) => x.kw)} height={30} /> },
           { label: tr("Electricity cost"), v: k.costJod, f: (n: number) => fmt(n), unit: "JOD", d: deltaPct(b.costJod, k.costJod), foot: [tr("Avg. price"), `${(k.costJod / k.totalKwh).toFixed(3)} JOD/kWh`, deltaPct(b.costJod / b.totalKwh, k.costJod / k.totalKwh)] as const,
             viz: <Spark values={p.optimized.hourly.map((x) => x.kw * x.price)} height={30} /> },
@@ -174,14 +175,16 @@ export default function Overview() {
         ].map((x, i) => (
           <div key={x.label} role="listitem" className="tile group flex flex-col bg-panel p-5 animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
             <div className="flex items-center justify-between"><span className="text-[12px] text-muted">{x.label}</span><Delta value={x.d} suffix={x.pp ? " pp" : "%"} /></div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="num text-[30px] font-semibold leading-none tracking-[-0.025em]"><CountUp value={x.v} format={x.f} /></span>
-              <span className="text-xs text-muted">{x.unit}</span>
+            <div className="mt-2.5">
+              <Figure className="gap-1.5">
+                <span className="num text-[30px] font-semibold leading-none tracking-[-0.025em]"><CountUp value={x.v} format={x.f} /></span>
+                <span className="text-xs text-muted">{x.unit}</span>
+              </Figure>
             </div>
             <div className="mt-4 min-h-[44px] flex-1">{x.viz}</div>
             <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 text-xs">
               <span className="text-faint">{x.foot[0]}</span>
-              <span className="flex items-center gap-2"><span className="num font-mono text-soft">{x.foot[1]}</span><Delta value={x.foot[2]} /></span>
+              <span className="flex items-center gap-2"><Ltr className="num whitespace-nowrap font-mono text-soft">{x.foot[1]}</Ltr><Delta value={x.foot[2]} /></span>
             </div>
           </div>
         ))}
@@ -195,7 +198,7 @@ export default function Overview() {
             <Legend items={[{ label: tr("Optimized plan"), color: SERIES.optimized }, { label: tr("Baseline"), color: SERIES.baseline, dashed: true }]} />
             <BandLegend />
           </div>
-          <LoadProfile baseline={p.baseline.hourly} optimized={p.optimized.hourly} nowHour={hour} range={range === "24" ? [24, 48] : [0, 72]} height={392} />
+          <LoadProfile baseline={p.baseline.hourly} optimized={p.optimized.hourly} nowHour={hour} range={range === "24" ? [24, 48] : undefined} height={392} />
         </Panel>
 
         <Panel index="02" title={tr("Equipment status")} subtitle={tr(released ? "Derived from the released plan at the current plant hour" : "Planned state if this plan is released — at the current plant hour")} pad={false}>
@@ -211,10 +214,10 @@ export default function Overview() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2"><span className="font-mono text-[13px] font-medium text-ink">{m.id}</span><StateIndicator state={state} compact /></div>
-                      <div className="mt-1 truncate text-xs text-muted">{product ? <>{tr("Running")} <span className="text-soft">{productById(product)?.name}</span></> : m.name}</div>
+                      <div className="mt-1 truncate text-xs text-muted">{product ? <>{tr("Running")} <bdi className="text-soft">{tr(ref.products.find((x) => x.id === product)?.name || product)}</bdi></> : <bdi>{tr(m.name)}</bdi>}</div>
                     </div>
                     <div className="shrink-0 text-end">
-                      <div className="num font-mono text-sm text-ink">{fmt(kw, 1)}<span className="ms-1 text-[10.5px] text-faint">kW</span></div>
+                      <div className="num font-mono text-sm text-ink"><Ltr>{fmt(kw, 1)}<span className="ms-1 text-[10.5px] text-faint">kW</span></Ltr></div>
                       <div className="num font-mono text-[10.5px] text-faint">{tr("{pct}% of {kw}", { pct: pct.toFixed(0), kw: m.nominalKw })}</div>
                     </div>
                   </div>
@@ -246,11 +249,11 @@ export default function Overview() {
                 <li key={x.id}>
                   <Link to={`/approvals?plan=${x.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border border-line bg-base/60 px-4 py-3 transition hover:border-lime/30 hover:bg-base">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-sm"><span className="font-mono text-xs text-muted">{x.id}</span><span className="truncate font-medium text-ink">{tr(x.scenario.name)}</span></div>
+                      <div className="flex items-center gap-2 text-sm"><span className="font-mono text-xs text-muted">{x.id}</span><bdi className="truncate font-medium text-ink">{tr(x.scenario.name)}</bdi></div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint"><StatusBadge status={x.status} /><span>{x.createdBy} · {relTime(x.createdAt)}</span></div>
                     </div>
                     <div className="text-end">
-                      <div className="num font-mono text-sm text-lime">−{fmt(x.savingsJod)} <span className="text-[10.5px] text-faint">JOD</span></div>
+                      <div className="num font-mono text-sm text-lime"><Ltr>−{fmt(x.savingsJod)} <span className="text-[10.5px] text-faint">JOD</span></Ltr></div>
                       <div className="num hidden font-mono text-[10.5px] text-faint sm:block">{tr("peak {p}% · waste {w}%", { p: x.peakDeltaPct.toFixed(0), w: x.wasteDeltaPct.toFixed(0) })}</div>
                     </div>
                     <ArrowRight className="h-4 w-4 text-faint transition group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 group-hover:text-lime rtl:-scale-x-100" />
@@ -271,10 +274,11 @@ export default function Overview() {
                   <li key={e.id} className="relative ps-5">
                     <span className={cx("absolute start-0 top-[7px] h-[7px] w-[7px] rounded-full ring-4 ring-panel", tone)} />
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
-                      <span className="text-ink">{tr(e.event.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()))} <span className="font-mono text-[11px] text-muted">{e.entity}</span></span>
+                      <span className="text-ink">{eventLabel(e.event)} <span className="font-mono text-[11px] text-muted">{e.entity}</span></span>
                       <span className="font-mono text-[10.5px] text-faint">{relTime(e.ts)}</span>
                     </div>
-                    <div className="truncate text-xs text-muted">{e.actor} · {e.detail}</div>
+                    {/* base direction follows the text, so a long English detail is cut at its end, not its beginning */}
+                    <div dir="auto" style={{ textAlign: dirOf(getLang()) === "rtl" ? "right" : "left" }} className="truncate text-xs text-muted" title={detailLabel(e.detail)}><bdi>{e.actor}</bdi> · {detailLabel(e.detail)}</div>
                   </li>
                 );
               })}

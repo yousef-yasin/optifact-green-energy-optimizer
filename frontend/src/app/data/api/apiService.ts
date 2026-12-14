@@ -7,6 +7,8 @@
  */
 import { api as defaultApi, type Kpis as ApiKpis, type Mission, type Plan as ApiPlan, type PlanDetail } from "../../../lib/api";
 import type { DataService, Reference, Telemetry } from "../service";
+import { formatDetails } from "../../lib/audit";
+import { setHorizonStart } from "../../lib/format";
 import { MissionRunError, outcomeOf, solverStatusFromTrace, stagesFromTrace } from "../pipeline";
 import type {
   AuditEvent, Band, Changeover, Decision, Downtime, HourPoint, Kpis, Plan, PlanStatus, PlanSummary, ReportMeta,
@@ -59,9 +61,9 @@ export function toScenario(m: Mission): ScenarioConfig {
 /** Backend timestamps are naive UTC (contract: `UtcTimestamp`); without a zone, `new Date()` would read them as local time. */
 export const utcIso = (ts: string): string => (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(ts) ? ts : `${ts}Z`);
 
-const mapKpis = (k: ApiKpis): Kpis => ({
+const mapKpis = (k: ApiKpis, slotMinutes: number): Kpis => ({
   totalKwh: k.total_kwh, costJod: k.electricity_cost_jod, peakKwh: k.peak_kwh, peakSharePct: k.peak_share_pct,
-  maxDemandKw: k.max_demand_kw, wasteKg: k.waste_kg, scrapKg: k.scrap_kg, purgeKg: k.purge_kg,
+  maxDemandKw: k.max_demand_kw, demandWindowMin: slotMinutes, wasteKg: k.waste_kg, scrapKg: k.scrap_kg, purgeKg: k.purge_kg,
   changeovers: k.changeover_count, ordersOnTime: k.orders_on_time, ordersTotal: k.orders_total,
   makespanH: k.makespan_hours, intensityKwhPerKg: k.energy_intensity_kwh_per_kg, goodOutputKg: k.good_output_kg,
   machineKwh: k.machine_kwh ?? {}, machineUtilPct: k.machine_utilization_pct ?? {},
@@ -96,7 +98,7 @@ export function toSchedule(p: ApiPlan, slotMinutes: number): Schedule {
   const byMachine = hourlyByMachine([...ops, ...changeovers], profile.length);
   // hourly_profile is kWh per 1-hour slot, i.e. average kW over that hour.
   const hourly: HourPoint[] = profile.map((h, i) => ({ hour: h.hour, band: h.band as Band, price: h.price, kw: h.kwh, byMachine: byMachine[i] ?? {} }));
-  return { ops, changeovers, hourly, kpis: mapKpis(p.kpis), lateOrders: (p.kpis.late_orders ?? []).map((l) => l.order_id) };
+  return { ops, changeovers, hourly, kpis: mapKpis(p.kpis, slotMinutes), lateOrders: (p.kpis.late_orders ?? []).map((l) => l.order_id) };
 }
 
 const mapValidation = (p: ApiPlan): ValidationCheck[] => (p.validation?.checks ?? []).map((c) => ({
@@ -145,13 +147,6 @@ export function toSummary(p: Plan): PlanSummary {
   };
 }
 
-const detailText = (d: Record<string, unknown> | null | undefined): string => {
-  if (!d) return "—";
-  for (const k of ["comment", "status", "summary", "message", "name"]) if (typeof d[k] === "string" && d[k]) return d[k] as string;
-  const s = JSON.stringify(d);
-  return s === "{}" ? "—" : s.length > 160 ? `${s.slice(0, 157)}…` : s;
-};
-
 // ── service ───────────────────────────────────────────────────────────────
 export function createApiService(opts: ApiServiceOptions = {}): DataService {
   const client = opts.client ?? defaultApi;
@@ -171,7 +166,10 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
   const slotMinutes = (id: string): Promise<number> => {
     let p = slotCache.get(id);
     if (!p) {
-      p = client.dataset(id).then((d) => d.info.slot_minutes);
+      p = client.dataset(id).then((d) => {
+        if (d.info.horizon_start) setHorizonStart(d.info.horizon_start); // a mission snapshot keeps the plant's own start
+        return d.info.slot_minutes;
+      });
       p.catch(() => slotCache.delete(id)); // let a retry ask the server again
       slotCache.set(id, p);
     }
@@ -209,6 +207,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
     reference: async (): Promise<Reference> => {
       const [ds, agents] = await Promise.all([client.dataset(datasetId), client.agents()]);
       const i = ds.info;
+      setHorizonStart(i.horizon_start);
       return {
         site: {
           id: i.id, name: i.name, sector: i.sector, location: i.location_label, currency: i.currency,
@@ -227,7 +226,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
         downtimes: ds.downtimes.map((d) => ({
           machineId: d.machine_id, start: d.start_hour, end: d.end_hour, kind: (d.kind === "MAINTENANCE" ? "MAINTENANCE" : "UNSTAFFED") as Downtime["kind"], description: d.description,
         })),
-        tariff: ds.tariff.map((t) => ({ band: t.band, start: t.start_hour, end: t.end_hour, price: t.price_jod_per_kwh })),
+        tariff: (ds.tariff ?? []).map((t) => ({ band: t.band, start: t.start_hour, end: t.end_hour, price: t.price_jod_per_kwh })),
         materials: ds.materials.map((m) => ({ id: m.id, name: m.name, kind: m.kind, stockKg: m.initial_stock_kg, costPerKg: m.cost_jod_per_kg })),
         agents: agents.map((a) => ({ name: a.name, role: a.role })),
       };
@@ -242,13 +241,16 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
         time_limit_s: cfg.timeLimitS, workers: cfg.workers, created_by: createdBy,
       });
       const started = Date.now();
-      let last = -1;
+      let last = "";
       for (;;) {
         const t = await client.trace(m.id);
         const done = t.runs.filter((r) => r.status !== "RUNNING" && r.status !== "PENDING").length;
-        const stages = stagesFromTrace(t);
-        if (done !== last) { last = done; onStep?.(done, stages); }
-        if (!IN_PROGRESS.has(t.mission.status)) {
+        const inProgress = IN_PROGRESS.has(t.mission.status);
+        const stages = stagesFromTrace(t, {}, inProgress ? { currentAgent: t.mission.current_agent } : undefined);
+        // Report every state change, not only finished agents: an agent that starts changes no count.
+        const states = stages.map((s) => s.state).join();
+        if (states !== last) { last = states; onStep?.(done, stages); }
+        if (!inProgress) {
           missionCache.set(m.id, t.mission);
           const d = await client.mission(m.id);
           const planId = d.active_plan_id ?? d.plans.filter((p) => p.kind !== "BASELINE").slice(-1)[0]?.id;
@@ -277,7 +279,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
     },
     execute: async (id, actor) => { await client.execute(id, actor); return getPlan(id); },
     audit: async (): Promise<AuditEvent[]> => (await client.audit()).map((a) => ({
-      id: String(a.id), ts: utcIso(a.ts), actor: a.actor, event: a.event, entity: a.entity_id, detail: detailText(a.details),
+      id: String(a.id), ts: utcIso(a.ts), actor: a.actor, event: a.event, entity: a.entity_id, detail: formatDetails(a.details),
     })),
     reports: async (): Promise<ReportMeta[]> => (await allPlans()).filter((p) => p.status !== "INVALID").map((p) => ({
       id: `RPT-${p.id}`, planId: p.id, title: `${p.scenario.name} — optimization report`, createdAt: p.createdAt, status: p.status, author: p.createdBy,

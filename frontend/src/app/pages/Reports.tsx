@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 import { Download, FileSpreadsheet, FileText, Printer, Search } from "lucide-react";
-import { tr } from "../i18n/core";
+import { tr, translate } from "../i18n/core";
 import { useT } from "../i18n/I18nProvider";
 import { data } from "../data/service";
 import { reportUrl } from "../../lib/api";
-import { SITE } from "../data/mock/dataset";
-import type { AuditEvent, Plan } from "../data/types";
+import type { AuditEvent, Plan, Site } from "../data/types";
+import { detailLabel, eventLabel } from "../lib/audit";
 import { useAsync } from "../lib/hooks";
+import { rowLabel } from "../lib/planInsights";
 import { useToast } from "../lib/settings";
-import { dateTime, deltaPct, fmt, hourLabel } from "../lib/format";
-import { COMPARE_ROWS } from "../components/PlanViews";
+import { dateTime, deltaPct, fmt, hourLabel, signedPct } from "../lib/format";
+import { COMPARE_ROWS, EnglishNote } from "../components/PlanViews";
 import { Logo } from "../components/Shell";
-import { Button, EmptyState, ErrorState, PageHeader, Panel, Segmented, StatusBadge, cx, inputCls } from "../components/ui";
+import { Button, EmptyState, ErrorState, Ltr, PageHeader, Panel, Segmented, StatusBadge, cx, inputCls } from "../components/ui";
 
 function download(name: string, rows: (string | number)[][]) {
   const csv = rows.map((r) => r.map((c) => (typeof c === "string" && /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n");
@@ -21,16 +22,18 @@ function download(name: string, rows: (string | number)[][]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function planCsv(p: Plan) {
-  const rows: (string | number)[][] = [["OPTIFACT plan report", p.id], ["Scenario", p.scenario.name], ["Status", p.status], ["Notice", SITE.notice], []];
+function planCsv(p: Plan, site: Site | null) {
+  const rows: (string | number)[][] = [["OPTIFACT plan report", p.id], ["Scenario", p.scenario.name], ["Status", p.status], ["Notice", site?.notice || "Unavailable"], []];
   rows.push(["Metric", "Unit", "Baseline", "Optimized", "Change %"]);
-  for (const r of COMPARE_ROWS) { const a = r.get(p.baseline.kpis), b = r.get(p.optimized.kpis); rows.push([r.label, r.unit, a.toFixed(2), b.toFixed(2), deltaPct(a, b).toFixed(2)]); }
+  for (const r of COMPARE_ROWS) { const a = r.get(p.baseline.kpis), b = r.get(p.optimized.kpis); rows.push([rowLabel(r, p.optimized.kpis, (key, vars) => translate("en", key, vars)), r.unit, a.toFixed(2), b.toFixed(2), deltaPct(a, b).toFixed(2)]); }
   rows.push([], ["Operation", "Order", "Product", "Machine", "Stage", "Start", "End", "Quantity", "kWh"]);
   for (const o of [...p.optimized.ops].sort((a, b) => a.start - b.start)) rows.push([o.opId, o.orderId, o.productId, o.machineId, o.stage, hourLabel(o.start), hourLabel(o.end), o.qty, o.kwh.toFixed(1)]);
   return rows;
 }
 
-function ReportDoc({ p }: { p: Plan }) {
+/** `site`: undefined while loading, null when the plant data could not be loaded. */
+function ReportDoc({ p, site }: { p: Plan; site: Site | null | undefined }) {
+  const plantText = (v: string | undefined, missing: string) => (site === undefined ? "…" : tr(v || missing));
   const b = p.baseline.kpis, o = p.optimized.kpis;
   return (
     <article className="print-area rounded-2xl border border-line bg-[#0f110f] p-6 sm:p-10">
@@ -39,7 +42,7 @@ function ReportDoc({ p }: { p: Plan }) {
         <div className="text-end text-xs text-muted"><div className="font-mono text-soft">RPT-{p.id.slice(4)}</div><div>{dateTime(p.createdAt)}</div><div className="mt-1"><StatusBadge status={p.status} /></div></div>
       </header>
       <section className="py-6">
-        <div className="font-mono text-[11px] uppercase tracking-[.2em] text-lime/80">{SITE.name}</div>
+        <div className="font-mono text-[11px] uppercase tracking-[.2em] text-lime/80"><bdi>{plantText(site?.name, "Plant name unavailable")}</bdi></div>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight">{tr("{name}: {jod} JOD lower simulated electricity cost over 72 h", { name: tr(p.scenario.name), jod: fmt(b.costJod - o.costJod) })}</h2>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-soft">
           {tr("Plan {id} reschedules {ops} operations across {machines} machines. Compared with the first-come-first-served baseline it uses {kwh} kWh less energy, cuts peak-band consumption by {peak} kWh and avoids {waste} kg of material waste, with {onTime} of {total} orders on time.", {
@@ -49,7 +52,7 @@ function ReportDoc({ p }: { p: Plan }) {
       </section>
       <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
         {[[tr("Energy"), `${fmt(o.totalKwh)} kWh`, deltaPct(b.totalKwh, o.totalKwh)], [tr("Cost"), `${fmt(o.costJod)} JOD`, deltaPct(b.costJod, o.costJod)], [tr("Peak energy"), `${fmt(o.peakKwh)} kWh`, deltaPct(b.peakKwh, o.peakKwh)], [tr("Waste"), `${fmt(o.wasteKg)} kg`, deltaPct(b.wasteKg, o.wasteKg)]].map(([l, v, d]) => (
-          <div key={l as string} className="bg-[#0f110f] p-4"><div className="text-[11px] text-muted">{l}</div><div className="num mt-1 text-lg font-semibold">{v}</div><div className={cx("num text-xs", (d as number) <= 0 ? "text-lime" : "text-amber")}>{tr("{d}% vs baseline", { d: `${(d as number) > 0 ? "+" : ""}${(d as number).toFixed(1)}` })}</div></div>
+          <div key={l as string} className="bg-[#0f110f] p-4"><div className="text-[11px] text-muted">{l}</div><div className="num mt-1 text-lg font-semibold"><Ltr>{v}</Ltr></div><div className={cx("num text-xs", (d as number) <= 0 ? "text-lime" : "text-amber")}>{tr("{d}% vs baseline", { d: `${(d as number) > 0 ? "+" : ""}${(d as number).toFixed(1)}` })}</div></div>
         ))}
       </section>
       <section className="mt-8">
@@ -57,12 +60,12 @@ function ReportDoc({ p }: { p: Plan }) {
         <table className="w-full text-sm">
           <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wider text-faint"><th className="py-2 font-medium">{tr("Metric")}</th><th className="py-2 text-end font-medium">{tr("Baseline")}</th><th className="py-2 text-end font-medium">{tr("Optimized")}</th><th className="py-2 text-end font-medium">Δ</th></tr></thead>
           <tbody>{COMPARE_ROWS.map((r) => { const a = r.get(b), z = r.get(o); return (
-            <tr key={r.label} className="border-b border-line/50"><td className="py-2 text-soft">{tr(r.label)} <span className="text-faint">{r.unit}</span></td><td className="num py-2 text-end font-mono text-muted">{fmt(a, r.d ?? 0)}</td><td className="num py-2 text-end font-mono">{fmt(z, r.d ?? 0)}</td><td className="num py-2 text-end font-mono text-soft">{deltaPct(a, z).toFixed(1)}%</td></tr>
+            <tr key={r.label} className="border-b border-line/50"><td className="py-2 text-soft">{rowLabel(r, o)} <span className="text-faint">{r.unit}</span></td><td className="num py-2 text-end font-mono text-muted">{fmt(a, r.d ?? 0)}</td><td className="num py-2 text-end font-mono">{fmt(z, r.d ?? 0)}</td><td className="num py-2 text-end font-mono text-soft">{signedPct(deltaPct(a, z))}</td></tr>
           ); })}</tbody>
         </table>
       </section>
       <section className="mt-8 grid gap-8 md:grid-cols-2">
-        <div><h3 className="mb-3 text-sm font-semibold">{tr("Rationale")}</h3><ul lang="en" dir="ltr" className="space-y-2 text-sm leading-relaxed text-soft">{p.explanation.map((t, i) => <li key={i} className="flex gap-2"><span className="text-lime">—</span>{t}</li>)}</ul></div>
+        <div><h3 className="mb-3 text-sm font-semibold">{tr("Rationale")}</h3><EnglishNote /><ul lang="en" dir="ltr" className="space-y-2 text-sm leading-relaxed text-soft">{p.explanation.map((t, i) => <li key={i} className="flex gap-2"><span className="text-lime">—</span>{t}</li>)}</ul></div>
         <div>
           <h3 className="mb-3 text-sm font-semibold">{tr("Validation & governance")}</h3>
           <ul className="space-y-1.5 text-sm">{p.validation.map((c) => <li key={c.id} className="flex justify-between gap-3"><span className="text-soft">{tr(c.name)}</span><span className={c.passed ? "text-good" : "text-bad"}>{tr(c.passed ? "Pass" : "Fail")}</span></li>)}</ul>
@@ -71,7 +74,7 @@ function ReportDoc({ p }: { p: Plan }) {
           </div>
         </div>
       </section>
-      <footer className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-faint">{tr(SITE.notice)} {tr(SITE.tariffNotice)}</footer>
+      <footer className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-faint"><bdi>{plantText(site?.notice, "Plant notice unavailable.")}</bdi> <bdi>{plantText(site?.tariffNotice, "Tariff notice unavailable.")}</bdi></footer>
     </article>
   );
 }
@@ -79,15 +82,15 @@ function ReportDoc({ p }: { p: Plan }) {
 function AuditTable({ rows }: { rows: AuditEvent[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wider text-faint"><th className="px-5 py-2 font-medium">{tr("Time")}</th><th className="py-2 font-medium">{tr("Event")}</th><th className="py-2 font-medium">{tr("Entity")}</th><th className="py-2 font-medium">{tr("Actor")}</th><th className="px-5 py-2 font-medium">{tr("Detail")}</th></tr></thead>
+      <table className="w-full min-w-[860px] text-sm">
+        <thead><tr className="border-b border-line text-start text-[11px] uppercase tracking-wider text-faint"><th className="px-5 py-2 font-medium">{tr("Time")}</th><th className="py-2 pe-6 font-medium">{tr("Event")}</th><th className="py-2 pe-6 font-medium">{tr("Entity")}</th><th className="py-2 pe-6 font-medium">{tr("Actor")}</th><th className="py-2 pe-5 font-medium">{tr("Detail")}</th></tr></thead>
         <tbody>{rows.map((e) => (
           <tr key={e.id} className="border-b border-line/50 last:border-0 hover:bg-white/[.02]">
             <td className="whitespace-nowrap px-5 py-2.5 text-xs text-muted">{dateTime(e.ts)}</td>
-            <td className="py-2.5 font-mono text-xs text-soft">{e.event}</td>
-            <td className="py-2.5 font-mono text-xs text-muted">{e.entity}</td>
-            <td className="py-2.5 text-soft">{e.actor}</td>
-            <td className="px-5 py-2.5 text-muted">{e.detail}</td>
+            <td className="whitespace-nowrap py-2.5 pe-6 text-soft">{eventLabel(e.event)}<div className="font-mono text-[10px] text-faint">{e.event}</div></td>
+            <td className="whitespace-nowrap py-2.5 pe-6 font-mono text-xs text-muted">{e.entity}</td>
+            <td className="py-2.5 pe-6 text-soft"><bdi>{e.actor}</bdi></td>
+            <td className="py-2.5 pe-5 text-muted"><bdi>{detailLabel(e.detail)}</bdi></td>
           </tr>
         ))}</tbody>
       </table>
@@ -99,6 +102,8 @@ export default function Reports() {
   useT();
   const reports = useAsync(() => data.reports());
   const audit = useAsync(() => data.audit());
+  const reference = useAsync(() => data.reference());
+  const site = reference.data?.site ?? (reference.error ? null : undefined);
   const [tab, setTab] = useState<"reports" | "audit">("reports");
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string | null>(null);
@@ -144,14 +149,14 @@ export default function Reports() {
           <div className="min-w-0 space-y-3">
             {plan.data && (
               <div className="no-print flex flex-wrap items-center justify-end gap-2">
-                <Button size="sm" icon={<Download className="h-4 w-4" />} onClick={() => { download(`OPTIFACT_${plan.data!.id}_report.csv`, planCsv(plan.data!)); toast("good", tr("CSV downloaded.")); }}>CSV</Button>
+                <Button size="sm" icon={<Download className="h-4 w-4" />} disabled={site === undefined} onClick={() => { download(`OPTIFACT_${plan.data!.id}_report.csv`, planCsv(plan.data!, site ?? null)); toast("good", tr("CSV downloaded.")); }}>CSV</Button>
                 {data.source === "api"
                   ? <Button size="sm" icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => window.open(reportUrl(plan.data!.id, "xlsx"), "_blank", "noopener")}>XLSX</Button>
                   : <Button size="sm" icon={<FileSpreadsheet className="h-4 w-4" />} disabled title={tr("Excel export is generated by the backend (/api/plans/{id}/report.xlsx); run with VITE_DATA_SOURCE=api")}>{tr("XLSX · needs backend")}</Button>}
                 <Button size="sm" variant="primary" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{tr("Print / PDF")}</Button>
               </div>
             )}
-            {plan.error ? <ErrorState message={plan.error} empty={plan.empty} onRetry={plan.reload} /> : plan.data ? <ReportDoc p={plan.data} /> : plan.loading || reports.loading ? <div className="skeleton h-[600px] rounded-2xl" /> : <Panel><EmptyState title={tr("Select a report")} /></Panel>}
+            {plan.error ? <ErrorState message={plan.error} empty={plan.empty} onRetry={plan.reload} /> : plan.data ? <ReportDoc p={plan.data} site={site} /> : plan.loading || reports.loading ? <div className="skeleton h-[600px] rounded-2xl" /> : <Panel><EmptyState title={tr("Select a report")} /></Panel>}
           </div>
         </div>
       )}

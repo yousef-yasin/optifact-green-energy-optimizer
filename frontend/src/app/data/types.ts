@@ -38,7 +38,9 @@ export interface ScheduledOp {
 export interface Changeover { machineId: string; from: string; to: string; start: number; end: number; purgeKg: number; kwh: number }
 
 export interface Kpis {
-  totalKwh: number; costJod: number; peakKwh: number; peakSharePct: number; maxDemandKw: number;
+  totalKwh: number; costJod: number; peakKwh: number; peakSharePct: number;
+  /** Highest average demand over one `demandWindowMin`-minute window: the scheduling slot for API plans, one hour for the mock. */
+  maxDemandKw: number; demandWindowMin: number;
   wasteKg: number; scrapKg: number; purgeKg: number; changeovers: number; ordersOnTime: number; ordersTotal: number;
   makespanH: number; intensityKwhPerKg: number; goodOutputKg: number;
   machineKwh: Record<string, number>; machineUtilPct: Record<string, number>;

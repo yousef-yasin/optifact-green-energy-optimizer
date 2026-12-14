@@ -175,7 +175,7 @@ export function summarize(ops: ScheduledOp[], cos: Changeover[], cfg: ScenarioCo
   for (const o of ops) finishByOrder.set(o.orderId, Math.max(finishByOrder.get(o.orderId) ?? 0, o.end));
   const lateOrders = ORDERS.filter((o) => (finishByOrder.get(o.id) ?? 0) > Math.min(H, Math.max(o.release + 6, o.due + cfg.deadlineShiftH)) + 1e-6).map((o) => o.id);
   const kpis: Kpis = {
-    totalKwh, costJod, peakKwh, peakSharePct: (peakKwh / totalKwh) * 100, maxDemandKw: Math.max(...hourly.map((p) => p.kw)),
+    totalKwh, costJod, peakKwh, peakSharePct: (peakKwh / totalKwh) * 100, maxDemandKw: Math.max(...hourly.map((p) => p.kw)), demandWindowMin: 60,
     wasteKg: scrapKg + purgeKg, scrapKg, purgeKg, changeovers: cos.length,
     ordersOnTime: ORDERS.length - lateOrders.length, ordersTotal: ORDERS.length,
     makespanH: Math.max(...ops.map((o) => o.end)), intensityKwhPerKg: totalKwh / goodOutputKg, goodOutputKg,

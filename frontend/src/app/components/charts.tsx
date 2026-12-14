@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, ReferenceArea, ReferenceLine, Responsiv
 import { tr } from "../i18n/core";
 import type { Band, HourPoint } from "../data/types";
 import { BAND_FILL, BAND_SOLID, SERIES } from "../lib/colors";
-import { BAND_LABEL, fmt, hourLabel } from "../lib/format";
+import { BAND_LABEL, fmt, hourLabel, signed } from "../lib/format";
 import { bandSpans } from "../lib/bands";
 import { Spark } from "./ui";
 export { bandSpans };
@@ -44,7 +44,7 @@ export function ChartTooltip({ active, payload, label, unit = "kW", labelFmt, to
         <div className="flex items-center justify-between gap-4 border-t border-line bg-white/[.02] px-3 py-2">
           <span className="text-muted">{tr(diff !== null ? "vs baseline" : "Total")}</span>
           <span className={`num font-mono ${diff === null ? "text-ink" : diff <= 0 ? "text-lime" : "text-amber"}`}>
-            {diff !== null ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${fmt(Math.abs(diff), 1)}` : fmt(sum!, 1)}<span className="ms-1 text-faint">{unit}</span>
+            {diff !== null ? signed(diff, 1) : fmt(sum!, 1)}<span className="ms-1 text-faint">{unit}</span>
           </span>
         </div>
       )}
@@ -88,7 +88,7 @@ export function LoadProfile({ baseline, optimized, height = 280, nowHour, range 
     <div style={{ height }} className="w-full" role="img"
       dir="ltr" aria-label={baseline ? tr("Hourly load chart, {a} to {b}: optimized {o} kWh versus baseline {base} kWh, shaded by tariff band.", { a: hourLabel(a), b: hourLabel(b), o: fmt(sum(optimized)), base: fmt(sum(baseline)) }) : tr("Hourly load chart, {a} to {b}: {o} kWh, shaded by tariff band.", { a: hourLabel(a), b: hourLabel(b), o: fmt(sum(optimized)) })}>
       <ResponsiveContainer>
-        <AreaChart data={rows} margin={{ top: 22, right: 10, bottom: 0, left: -6 }}>
+        <AreaChart data={rows} margin={{ top: 22, right: 20, bottom: 0, left: -6 }}>
           <defs>
             <linearGradient id="gOpt" x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor={SERIES.optimized} stopOpacity={0.34} />

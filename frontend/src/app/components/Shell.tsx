@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { BarChart3, ClipboardCheck, Cpu, FileText, LayoutDashboard, Menu, Settings2, Sparkles, X } from "lucide-react";
-import { data, type Telemetry } from "../data/service";
-import { bandAt } from "../data/mock/dataset";
+import { data, type Reference, type Telemetry } from "../data/service";
 import { BAND_LABEL, fmt } from "../lib/format";
+import { useAsync } from "../lib/hooks";
+import { priceText, startClock, tariffAt } from "../lib/plant";
+import { workspaceLabel } from "../lib/settingsStore";
 import { useSettings, useToast } from "../lib/settings";
 import { cx } from "./ui";
 import { LanguageSwitcher, useT } from "../i18n/I18nProvider";
@@ -69,12 +71,14 @@ function NavItems({ pending, onNavigate }: { pending: number; onNavigate?: () =>
   );
 }
 
-function PlantClock() {
+/** `plant`: undefined while loading, null when it could not be loaded — the tariff is then shown as unavailable. */
+function PlantClock({ plant }: { plant: Reference | null | undefined }) {
   const tt = useT();
   const [t, setT] = useState<Telemetry | null>(null);
   useEffect(() => data.subscribeTelemetry(setT), []);
   if (!t) return null;
-  const band = bandAt(t.hour);
+  const band = plant ? tariffAt(plant.tariff, t.hour, startClock(plant.site.horizonStart)) : null;
+  const price = priceText(band);
   return (
     <div className="flex items-center gap-2 sm:gap-3">
       <div className="hidden items-center gap-2 rounded-full border border-line bg-base/80 px-3 py-1.5 text-xs md:flex">
@@ -82,12 +86,12 @@ function PlantClock() {
         <span className="text-muted">{tt(data.source === "api" ? "Planned load" : "Simulated load")}</span>
         <span className="num font-mono text-ink" dir="ltr">{fmt(t.totalKw, 0)} kW</span>
       </div>
-      <div className={cx("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs",
-        band.band === "PEAK" ? "border-amber/30 bg-amber/10 text-amber" : "border-line bg-base/80 text-soft")}>
+      {plant !== undefined && <div data-testid="tariff-now" className={cx("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs",
+        band?.band === "PEAK" ? "border-amber/30 bg-amber/10 text-amber" : "border-line bg-base/80 text-soft")}>
         <span className="hidden text-muted sm:inline">{tt("Tariff")}</span>
-        <span className="font-medium">{BAND_LABEL[band.band]}</span>
-        <span className="num font-mono" dir="ltr">{band.price.toFixed(3)} JOD/kWh</span>
-      </div>
+        <span className="font-medium">{band ? BAND_LABEL[band.band] : tt("Unavailable")}</span>
+        {band && <span className="num font-mono sm:whitespace-nowrap" dir={price ? "ltr" : undefined}>{price ? `${price} JOD/kWh` : tt("price unavailable")}</span>}
+      </div>}
     </div>
   );
 }
@@ -98,6 +102,12 @@ export default function Shell() {
   const [open, setOpen] = useState(false);
   const { settings } = useSettings();
   const loc = useLocation();
+  const reference = useAsync(() => data.reference());
+  const plant = reference.data ?? (reference.error ? null : undefined);
+  // the shell outlives page changes, so give a failed load another chance on navigation
+  const { error: plantError, reload: reloadPlant } = reference;
+  useEffect(() => { if (plantError) reloadPlant(); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const workspace = workspaceLabel(settings, data.source, plant);
   const current = NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)));
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -142,7 +152,7 @@ export default function Shell() {
         <LanguageSwitcher className="w-full justify-center" />
         <div className="rounded-xl border border-line bg-base/70 p-3">
           <div className="text-[11px] uppercase tracking-wider text-faint">{t("Workspace")}</div>
-          <div className="mt-1 truncate text-sm text-ink">{settings.workspaceName}</div>
+          <div className="mt-1 truncate text-sm text-ink" title={workspace}><bdi>{workspace}</bdi></div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber/90">
             <span className="h-1.5 w-1.5 rounded-full bg-amber" />{t(data.source === "api" ? "Live API · FastAPI backend" : "Mock data source · synthetic plant")}
           </div>
@@ -170,9 +180,9 @@ export default function Shell() {
         <header className="glass sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-line px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button className="rounded-md p-1.5 text-soft hover:bg-hover lg:hidden" ref={menuBtn} onClick={() => setOpen(true)} aria-label={t("Open menu")} aria-expanded={open}><Menu className="h-5 w-5" /></button>
-            <Logo className="h-7 w-7 lg:hidden" />
+            <Logo className="h-7 w-7 shrink-0 lg:hidden" />
             <div className="hidden min-w-0 items-center gap-2 text-sm sm:flex">
-              <span className="text-faint">{settings.workspaceName}</span>
+              <bdi className="truncate text-faint">{workspace}</bdi>
               <span className="text-line-strong">/</span>
               <span className="truncate text-ink">{t(current?.label ?? "Not found")}</span>
             </div>
@@ -180,7 +190,7 @@ export default function Shell() {
           <div className="flex items-center gap-2">
             <LanguageSwitcher className="hidden sm:inline-flex lg:hidden" />
             <span className="hidden rounded-full border border-dashed border-amber/40 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-amber sm:inline" title={t("All figures come from a fictional plant model")}>{t("Synthetic data")}</span>
-            <PlantClock />
+            <PlantClock plant={plant} />
           </div>
         </header>
         <main id="main" className={cx("mx-auto w-full max-w-[1480px] flex-1 px-4 pb-8 pt-6 sm:px-6 lg:px-8 lg:pb-10", settings.compact ? "lg:pt-6" : "lg:pt-8")}>

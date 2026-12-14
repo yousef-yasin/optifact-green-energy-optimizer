@@ -1,4 +1,5 @@
 import type { Downtime, Kpis, MachineState, Plan, Routing } from "../data/types";
+import { tr } from "../i18n/core";
 
 /** Baseline-vs-optimized metrics. `good` is the direction that counts as an improvement. */
 export type CompareRow = { key: keyof Kpis; label: string; unit: string; get: (k: Kpis) => number; d?: number; good: "down" | "up"; abs?: boolean };
@@ -7,13 +8,23 @@ export const COMPARE_ROWS: CompareRow[] = [
   { key: "costJod", label: "Electricity cost", unit: "JOD", get: (k) => k.costJod, good: "down", d: 1 },
   { key: "peakKwh", label: "Peak-band energy", unit: "kWh", get: (k) => k.peakKwh, good: "down" },
   { key: "peakSharePct", label: "Peak-band share", unit: "%", get: (k) => k.peakSharePct, good: "down", d: 1, abs: true },
-  { key: "maxDemandKw", label: "Max hourly demand", unit: "kW", get: (k) => k.maxDemandKw, good: "down" },
+  { key: "maxDemandKw", label: "Max demand", unit: "kW", get: (k) => k.maxDemandKw, good: "down" },
   { key: "wasteKg", label: "Material waste", unit: "kg", get: (k) => k.wasteKg, good: "down" },
   { key: "changeovers", label: "Changeovers", unit: "", get: (k) => k.changeovers, good: "down" },
   { key: "ordersOnTime", label: "Orders on time", unit: "", get: (k) => k.ordersOnTime, good: "up" },
   { key: "intensityKwhPerKg", label: "Energy intensity", unit: "kWh/kg", get: (k) => k.intensityKwhPerKg, good: "down", d: 2 },
   { key: "makespanH", label: "Makespan", unit: "h", get: (k) => k.makespanH, good: "down", d: 1 },
 ];
+
+/** Translated row label; demand also names its averaging window, because 15-minute and hourly peaks are different figures. */
+export const rowLabel = (r: { key: keyof Kpis; label: string }, k: Kpis, t: typeof tr = tr): string =>
+  r.key === "maxDemandKw" ? t("Max {n}-min demand", { n: k.demandWindowMin }) : t(r.label);
+
+/** Whether a metric got better or worse than the baseline, given which direction counts as an improvement. */
+export function changeOf(good: "down" | "up", baseline: number, optimized: number, eps = 1e-6): "improved" | "worsened" | "same" {
+  const d = optimized - baseline;
+  return Math.abs(d) <= eps ? "same" : (d < 0) === (good === "down") ? "improved" : "worsened";
+}
 
 export type TradeOff = { key: keyof Kpis; label: string; unit: string; baseline: number; optimized: number; d: number };
 
@@ -24,8 +35,7 @@ export type TradeOff = { key: keyof Kpis; label: string; unit: string; baseline:
 export function tradeOffs(plan: Plan, eps = 1e-6): TradeOff[] {
   return COMPARE_ROWS.flatMap((r) => {
     const b = r.get(plan.baseline.kpis), o = r.get(plan.optimized.kpis);
-    const worse = r.good === "down" ? o - b > eps : b - o > eps;
-    return worse ? [{ key: r.key, label: r.label, unit: r.unit, baseline: b, optimized: o, d: r.d ?? 0 }] : [];
+    return changeOf(r.good, b, o, eps) === "worsened" ? [{ key: r.key, label: r.label, unit: r.unit, baseline: b, optimized: o, d: r.d ?? 0 }] : [];
   });
 }
 

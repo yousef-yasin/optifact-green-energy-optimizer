@@ -2,8 +2,8 @@
  * Agent-pipeline run state shared by the mock and API data sources.
  *
  * The backend trace (GET /api/missions/{id}/trace) lists one run per agent that
- * actually started; agents that never started are reported here as "not_run",
- * never as failed. Mission outcomes keep the backend's vocabulary so the UI can
+ * actually started. While the mission is in progress an agent without a run is
+ * still waiting (or starting); only after it ended was it "not_run" — never failed. Mission outcomes keep the backend's vocabulary so the UI can
  * tell "no solution found in time" apart from "proved infeasible".
  */
 
@@ -40,12 +40,19 @@ interface TraceLike {
   runs: { agent: string; role?: string; status: string; summary?: string | null; error?: string | null; tool_calls?: { tool: string; result?: unknown }[] }[];
 }
 
-/** One stage per pipeline agent, in pipeline order; agents without a run are "not_run". */
-export function stagesFromTrace(t: TraceLike, roles: Record<string, string> = {}): PipelineStage[] {
-  return t.pipeline.map((name) => {
+/**
+ * One stage per pipeline agent, in pipeline order. Pass `live` while the mission is in progress: `currentAgent` is set by the
+ * orchestrator before that agent's worker has recorded its run, so it already counts as running.
+ */
+export function stagesFromTrace(t: TraceLike, roles: Record<string, string> = {}, live?: { currentAgent: string | null }): PipelineStage[] {
+  const reached = Math.max(live?.currentAgent ? t.pipeline.indexOf(live.currentAgent) : -1, ...t.runs.map((r) => t.pipeline.indexOf(r.agent)));
+  return t.pipeline.map((name, i) => {
     const runs = t.runs.filter((r) => r.agent === name);
     const r = runs[runs.length - 1];
-    if (!r) return { name, role: roles[name] ?? "", state: "not_run" };
+    if (!r) {
+      const state: StageState = !live || i < reached ? "not_run" : name === live.currentAgent ? "running" : "pending";
+      return { name, role: roles[name] ?? "", state };
+    }
     return { name, role: r.role || roles[name] || "", state: STATE[r.status] ?? "failed", summary: r.error ?? r.summary ?? null };
   });
 }

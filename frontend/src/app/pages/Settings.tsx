@@ -5,6 +5,7 @@ import { tr } from "../i18n/core";
 import { LanguageSwitcher, useT } from "../i18n/I18nProvider";
 import { data } from "../data/service";
 import { dateTime } from "../lib/format";
+import { useAsync } from "../lib/hooks";
 import { notifyPlansChanged } from "../components/Shell";
 import { DEFAULT_SETTINGS, useSettings, useToast } from "../lib/settings";
 import { Badge, Button, Field, PageHeader, Panel, Slider, Toggle, NumberInput, inputCls } from "../components/ui";
@@ -13,6 +14,7 @@ export default function Settings() {
   useT();
   const { settings, save, reset } = useSettings();
   const toast = useToast();
+  const plant = useAsync(() => data.reference());
   const [s, setS] = useState<WorkspaceSettings>(settings);
   useEffect(() => setS(settings), [settings]);
   const dirty = JSON.stringify(s) !== JSON.stringify(settings);
@@ -41,15 +43,15 @@ export default function Settings() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel index="01" title={tr("Workspace")} subtitle={tr("Identity and regional preferences")}>
           <div className="space-y-4">
-            <Field label={tr("Workspace name")} htmlFor="ws" hint={nameErr ?? undefined}><input id="ws" className={inputCls} value={s.workspaceName} maxLength={60} onChange={(e) => set("workspaceName", e.target.value)} aria-invalid={!!nameErr} /></Field>
-            <Field label={tr("Currency")} hint={tr("Defined by the plant dataset")}><input className={inputCls} value="JOD" disabled /></Field>
+            <Field label={tr("Workspace name")} htmlFor="ws" hint={nameErr ?? (data.source === "api" && s.workspaceName === DEFAULT_SETTINGS.workspaceName ? tr("Until you change this name, the connected plant’s name is shown.") : undefined)}><input id="ws" className={inputCls} value={s.workspaceName} maxLength={60} onChange={(e) => set("workspaceName", e.target.value)} aria-invalid={!!nameErr} /></Field>
+            <Field label={tr("Currency")} hint={tr("Defined by the plant dataset")}><input className={inputCls} value={plant.data ? plant.data.site.currency || tr("Unavailable") : plant.error ? tr("Unavailable") : "…"} disabled /></Field>
             <Field label={tr("Language")} hint={tr("Applies immediately and is remembered in this browser")}><LanguageSwitcher /></Field>
           </div>
         </Panel>
 
         <Panel index="02" title={tr("Approval policy")} subtitle={tr("Governance applied in the Approvals view")}>
           <div className="space-y-5">
-            <Field label={tr("Default reviewer")} htmlFor="rv"><input id="rv" className={inputCls} value={s.reviewer} onChange={(e) => set("reviewer", e.target.value)} /></Field>
+            <Field label={tr("Default reviewer")} htmlFor="rv" hint={tr("Pre-filled for decisions made in this browser. Leave empty to enter a name each time.")}><input id="rv" className={inputCls} value={s.reviewer} onChange={(e) => set("reviewer", e.target.value)} /></Field>
             <Toggle label={tr("Require a comment to approve")} description={tr("Rejections always require a reason")} checked={s.requireCommentOnApprove} onChange={(v) => set("requireCommentOnApprove", v)} />
             <Slider label={tr("Recommend a second reviewer above cost change of")} value={s.dualApprovalAbovePct} min={5} max={30} step={1} onChange={(v) => set("dualApprovalAbovePct", v)} display={`${s.dualApprovalAbovePct}%`} />
           </div>

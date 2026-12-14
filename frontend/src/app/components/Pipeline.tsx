@@ -1,7 +1,6 @@
 import type { PlanStatus } from "../data/types";
 import type { PipelineStage, StageState } from "../data/pipeline";
 import { Ban, Check, Loader2, Minus, X } from "lucide-react";
-import { AGENTS } from "../data/mock/dataset";
 import { cx } from "./ui";
 import { tr } from "../i18n/core";
 
@@ -18,9 +17,11 @@ const SR: Record<Vis, string> = {
  * completed, warning, blocked, failed or not run. Without it, `step` = index of the running stage
  * (-1 idle, agents.length = finished); `failed` is only meaningful together with `stages`.
  */
-export function Pipeline({ step, failed, agents = AGENTS, stages }: { step: number; failed?: boolean; agents?: { name: string; role: string }[]; stages?: PipelineStage[] | null }) {
+export function Pipeline({ step, failed, agents = [], unavailable, stages }:
+  { step: number; failed?: boolean; agents?: { name: string; role: string }[]; /** The agent list could not be loaded. */ unavailable?: boolean; stages?: PipelineStage[] | null }) {
   const list = stages?.length ? stages : agents.map((a) => ({ ...a, state: undefined as StageState | undefined, summary: null as string | null | undefined }));
   const n = list.length;
+  if (!n) return unavailable ? <p role="alert" className="text-sm text-muted">{tr("The agent list could not be loaded.")}</p> : <div className="skeleton h-40" aria-busy="true" aria-label={tr("Loading")} />;
   const settled = stages?.length ? stages.filter((s) => s.state !== "pending" && s.state !== "running" && s.state !== "not_run" && s.state !== "skipped").length : Math.max(0, Math.min(n, step));
   const done = Math.max(0, Math.min(n, settled));
   const pct = step < 0 && !stages?.length ? 0 : (done / n) * 100;

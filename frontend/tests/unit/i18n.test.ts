@@ -121,7 +121,7 @@ test("data-driven labels (nav, statuses, presets, agents, checks, notices) are t
     "Running", "Changeover", "Maintenance", "Standby", "Unstaffed",
     "Generated", "Validated", "Human review", "Failed validation",
     // COMPARE_ROWS (PlanViews.tsx), W_LABEL (Optimization.tsx), weight labels (Settings.tsx)
-    "Energy", "Electricity cost", "Peak-band energy", "Peak-band share", "Max hourly demand", "Material waste",
+    "Energy", "Electricity cost", "Peak-band energy", "Peak-band share", "Max demand", "Max {n}-min demand", "Material waste",
     "Changeovers", "Orders on time", "Energy intensity", "Makespan", "Energy (kWh)", "Peak demand", "Cost", "Waste", "Peak",
     // humanized audit events
     "Dataset loaded", "Plan created", "Plan approved", "Plan rejected", "Plan executed", "Plan modified", "Approval requested",
@@ -134,7 +134,7 @@ test("data-driven labels (nav, statuses, presets, agents, checks, notices) are t
     ...Object.values(FAMILY_LABEL), ...Object.values(SOLVER_QUALITY_COPY).flatMap((c) => [c.title, c.body]),
     // saved-result viewer: labels and notes translated at render time
     ...solverMetrics().flatMap((m) => [m.label, m.value]),
-    ...increasedTradeoffs({ hourlyDemandKw: 0, makespanHours: 0 }, { hourlyDemandKw: 1, makespanHours: 1 }).map((r) => r.label),
+    ...[null, 15].flatMap((slot) => increasedTradeoffs({ demandKw: 0, makespanHours: 0 }, { demandKw: 1, makespanHours: 1 }, slot)).map((r) => r.label),
     FEASIBLE_NOTE, ORIGINAL_EXPLANATION_NOTE,
     "Choose a valid OPTIFACT plan-detail JSON export or agent trace with a plan.",
     ...PRESETS.map((p) => p.name), "Custom scenario",

@@ -5,8 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { api, type Mission, type Plan as ApiPlan } from "../../src/lib/api";
 import { createApiService, toPlan, utcIso, type ApiClient } from "../../src/app/data/api/apiService";
-import { changeoverInsight, machineStateAt, molderInsight, planStatusSentence } from "../../src/app/lib/planInsights";
-import { relTime } from "../../src/app/lib/format";
+import { COMPARE_ROWS, changeoverInsight, machineStateAt, molderInsight, planStatusSentence, rowLabel } from "../../src/app/lib/planInsights";
+import { relTime, signed, signedPct } from "../../src/app/lib/format";
+import { translate } from "../../src/app/i18n/core";
+import { slotMinutesOf } from "../../src/lib/resultPresentation";
 import { AR } from "../../src/app/i18n/ar";
 import type { Downtime, Plan, Routing } from "../../src/app/data/types";
 
@@ -117,4 +119,24 @@ test("insights follow the plan's figures", () => {
   assert.deepEqual(changeoverInsight(withKpis(1, 1, 6, 72)), { improved: true, fewer: 3, purgeSavedKg: 26 });
   assert.equal(changeoverInsight(withKpis(1, 1, 11, 120))!.improved, false);
   assert.equal(changeoverInsight(withKpis(1, 1, 9, 98)), null);
+});
+
+test("max demand is one metric everywhere: the backend KPI over one scheduling slot, with its window named", () => {
+  const p = real();
+  assert.equal(p.optimized.kpis.maxDemandKw, trace.plan.kpis.max_demand_kw);
+  assert.equal(p.optimized.kpis.demandWindowMin, 15);
+  const row = COMPARE_ROWS.find((r) => r.key === "maxDemandKw")!;
+  assert.equal(rowLabel(row, p.optimized.kpis, (k, v) => translate("en", k, v)), "Max 15-min demand");
+  assert.equal(rowLabel(row, { ...p.optimized.kpis, demandWindowMin: 60 }, (k, v) => translate("en", k, v)), "Max 60-min demand");
+  // an hourly mean can only be lower or equal, so the two must never share a label
+  assert.ok(Math.max(...trace.plan.kpis.hourly_profile.map((h) => h.kwh)) <= trace.plan.kpis.max_demand_kw + 1e-9);
+  assert.equal(slotMinutesOf(trace.plan.schedule.operations, trace.plan.kpis.makespan_hours), 15);
+  assert.equal(slotMinutesOf(undefined, 70), null);
+});
+
+test("signed figures keep their sign in front inside Arabic text", () => {
+  assert.equal(signedPct(-17.4), "\u2066−17.4%\u2069"); assert.equal(signedPct(3.4), "\u2066+3.4%\u2069"); assert.equal(signed(-9), "\u2066−9\u2069");
+  for (const [k, v] of Object.entries(AR)) {
+    if (/[−+]\{?\d*/.test(k) && /[−+](\{|\d)/.test(v)) assert.match(v, /\u2066[^\u2069]*[−+]/, k);
+  }
 });

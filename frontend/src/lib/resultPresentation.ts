@@ -24,19 +24,23 @@ export function solverMetrics(objective?: number | null, lowerBound?: number | n
   ];
 }
 
-interface TradeoffKpis { hourlyDemandKw: number | null; makespanHours: number }
+/** `demandKw` is the backend KPI `max_demand_kw`: the highest average demand over one scheduling slot. */
+interface TradeoffKpis { demandKw: number | null; makespanHours: number }
 
-export function increasedTradeoffs(baseline: TradeoffKpis, optimized: TradeoffKpis) {
+/** Labels are i18n keys; `{n}` is the slot length in minutes, when the result states it. */
+export function increasedTradeoffs(baseline: TradeoffKpis, optimized: TradeoffKpis, slotMinutes: number | null = null) {
   return ([
-    { label: "Peak hourly demand", unit: "kW", before: baseline.hourlyDemandKw, after: optimized.hourlyDemandKw },
+    { label: slotMinutes ? "Max {n}-min demand" : "Max demand", unit: "kW", before: baseline.demandKw, after: optimized.demandKw },
     { label: "Makespan", unit: "h", before: baseline.makespanHours, after: optimized.makespanHours },
   ]).flatMap(({ label, unit, before, after }) => {
     if (before == null || after == null || !Number.isFinite(before) || !Number.isFinite(after) || after <= before) return [];
-    return [{ label, unit, before, after, increase: Number((after - before).toFixed(3)) }];
+    return [{ label, n: slotMinutes ?? "", unit, before, after, increase: Number((after - before).toFixed(3)) }];
   });
 }
 
-export function peakHourlyDemand(profile: readonly { kwh: number }[]) {
-  // Each bucket is one hour. kWh per bucket equals the mean kW over that hour.
-  return profile.length ? Math.max(...profile.map(({ kwh }) => kwh)) : null;
+/** Slot length implied by a saved plan: its makespan in hours over its last operation's end slot. Null if it cannot be established. */
+export function slotMinutesOf(operations: readonly { end: number }[] | undefined, makespanHours: number) {
+  const end = Array.isArray(operations) && operations.length ? Math.max(...operations.map((o) => o?.end)) : 0;
+  const minutes = (makespanHours * 60) / end;
+  return end > 0 && Number.isInteger(Math.round(minutes * 1e3) / 1e3) ? Math.round(minutes) : null;
 }

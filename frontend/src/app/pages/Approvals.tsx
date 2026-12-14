@@ -4,9 +4,9 @@ import { Check, ClipboardCheck, PencilLine, Rocket, X } from "lucide-react";
 import { tr } from "../i18n/core";
 import { useT } from "../i18n/I18nProvider";
 import { data } from "../data/service";
-import { MACHINES, ROUTINGS } from "../data/mock/dataset";
 import type { DecisionAction, Plan, PlanSummary } from "../data/types";
 import { useAsync } from "../lib/hooks";
+import { eligibleMachines } from "../lib/plant";
 import { useSettings, useToast } from "../lib/settings";
 import { SERIES } from "../lib/colors";
 import { dateTime, fmt, hourLabel, relTime } from "../lib/format";
@@ -15,7 +15,7 @@ import { Gantt } from "../components/Gantt";
 import { CompareTable, Explanation, SolverDetails, TradeOffs, ValidationList } from "../components/PlanViews";
 import { Lifecycle } from "../components/Pipeline";
 import { notifyPlansChanged } from "../components/Shell";
-import { Badge, Button, EmptyState, ErrorState, Field, PageHeader, Panel, Segmented, StatusBadge, NumberInput, cx, inputCls } from "../components/ui";
+import { Badge, Button, EmptyState, ErrorState, Field, PageHeader, Panel, Segmented, StatusBadge, NumberInput, Figure, cx, inputCls } from "../components/ui";
 
 type Filter = "pending" | "decided" | "all";
 
@@ -45,7 +45,7 @@ function DecisionPanel({ plan, onDone }: { plan: Plan; onDone: (p: Plan) => void
     setBusy(action);
     try {
       const p = await data.decide(plan.id, {
-        action, reviewer, comment,
+        action, reviewer: reviewer.trim(), comment,
         modification: action === "MODIFY" ? { opId, machineId: machineId !== op?.machineId ? machineId : undefined, startHour: start !== op?.start ? start : undefined } : undefined,
       });
       toast(action === "REJECT" ? "info" : "good", action === "MODIFY" ? tr(p.status === "INVALID" ? "Created {id} (failed validation)." : "Created {id} (awaiting approval).", { id: p.id }) : tr(action === "APPROVE" ? "{id} approved." : "{id} rejected.", { id: plan.id }));
@@ -56,12 +56,16 @@ function DecisionPanel({ plan, onDone }: { plan: Plan; onDone: (p: Plan) => void
     finally { setBusy(null); }
   }
 
-  const eligible = op ? ROUTINGS.filter((r) => r.productId === op.productId && !r.machineId.startsWith("PK")).map((r) => r.machineId) : [];
+  const reference = useAsync(() => data.reference());
+  const ref = reference.data;
+  const eligible: { id: string; technology?: string }[] = op && ref ? eligibleMachines(op, ref.routings, ref.machines) : [];
+  // the machine in the plan is always offered, even when the plant data is missing or does not list it
+  const options = !op || eligible.some((m) => m.id === op.machineId) ? eligible : [{ id: op.machineId }, ...eligible];
 
   return (
     <div className="space-y-4">
       {dual && <div className="rounded-lg border border-amber/25 bg-amber/[.06] px-3 py-2 text-xs text-amber">{tr("Cost change exceeds {pct}% — workspace policy recommends a second reviewer.", { pct: settings.dualApprovalAbovePct })}</div>}
-      <Field label={tr("Reviewer")} htmlFor="rev"><input id="rev" className={inputCls} value={reviewer} onChange={(e) => setReviewer(e.target.value)} /></Field>
+      <Field label={tr("Reviewer")} htmlFor="rev"><input id="rev" className={inputCls} value={reviewer} placeholder={tr("Your full name")} autoComplete="name" onChange={(e) => setReviewer(e.target.value)} /></Field>
       <Field label={tr("Comment")} htmlFor="cmt" hint={tr(mode === "REJECT" || settings.requireCommentOnApprove ? "Required" : "Optional for approval, required for rejection")}>
         <textarea id="cmt" rows={3} className={cx(inputCls, "h-auto py-2")} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={tr("Rationale recorded in the audit trail")} />
       </Field>
@@ -77,13 +81,14 @@ function DecisionPanel({ plan, onDone }: { plan: Plan; onDone: (p: Plan) => void
           <div className="grid grid-cols-2 gap-3">
             <Field label={tr("Machine")} htmlFor="mm">
               <select id="mm" className={inputCls} value={machineId} onChange={(e) => setMachineId(e.target.value)}>
-                {eligible.map((m) => <option key={m} value={m}>{m} · {MACHINES.find((x) => x.id === m)?.technology}</option>)}
+                {options.map((m) => <option key={m.id} value={m.id}>{m.id}{m.technology ? ` · ${tr(m.technology)}` : ""}</option>)}
               </select>
             </Field>
             <Field label={tr("Start · {t}", { t: hourLabel(start) })} htmlFor="st">
               <NumberInput id="st" min={0} max={71} step={0.25} value={start} onChange={setStart} />
             </Field>
           </div>
+          {reference.error && <p role="alert" className="text-xs text-amber">{tr("Plant data could not be loaded, so other eligible machines cannot be listed.")}</p>}
         </div>
       )}
 
@@ -117,6 +122,7 @@ export default function Approvals() {
   const [releasing, setReleasing] = useState(false);
   const { settings } = useSettings();
   const toast = useToast();
+  const [releaser, setReleaser] = useState(settings.reviewer);
 
   const filtered = useMemo<PlanSummary[]>(() => (list.data ?? []).filter((p) =>
     filter === "all" ? true : filter === "pending" ? p.status === "PENDING_APPROVAL" : p.status !== "PENDING_APPROVAL"), [list.data, filter]);
@@ -130,9 +136,10 @@ export default function Approvals() {
   const p = plan.data;
 
   async function release() {
-    if (!p) return;
+    const actor = releaser.trim();
+    if (!p || !actor) return;
     setReleasing(true);
-    try { await data.execute(p.id, settings.reviewer); toast("good", tr("{id} released to the shop floor (simulated).", { id: p.id })); notifyPlansChanged(); setVersion((v) => v + 1); }
+    try { await data.execute(p.id, actor); toast("good", tr("{id} released to the shop floor (simulated).", { id: p.id })); notifyPlansChanged(); setVersion((v) => v + 1); }
     catch (e) { toast("bad", (e as Error).message); }
     finally { setReleasing(false); }
   }
@@ -181,8 +188,8 @@ export default function Approvals() {
                     <p className="mt-1 text-xs text-muted">{tr("Created by {who} · {when} · weights cost {c} / energy {e} / waste {w} / peak {p}", { who: p.createdBy, when: dateTime(p.createdAt), c: +p.scenario.weights.cost.toFixed(2), e: +p.scenario.weights.energy.toFixed(2), w: +p.scenario.weights.waste.toFixed(2), p: +p.scenario.weights.peak.toFixed(2) })}</p>
                   </div>
                   <div className="flex gap-6">
-                    <div><div className="text-[11px] text-faint">{tr("Simulated cost saving")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em] text-lime">{fmt(p.baseline.kpis.costJod - p.optimized.kpis.costJod)} <span className="text-sm text-muted">JOD</span></div></div>
-                    <div><div className="text-[11px] text-faint">{tr("Orders on time")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em]">{p.optimized.kpis.ordersOnTime}<span className="text-sm text-muted">/{p.optimized.kpis.ordersTotal}</span></div></div>
+                    <div><div className="text-[11px] text-faint">{tr("Simulated cost saving")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em] text-lime"><Figure className="gap-1.5">{fmt(p.baseline.kpis.costJod - p.optimized.kpis.costJod)}<span className="text-sm text-muted">JOD</span></Figure></div></div>
+                    <div><div className="text-[11px] text-faint">{tr("Orders on time")}</div><div className="num text-[28px] font-semibold tracking-[-0.02em]"><Figure>{p.optimized.kpis.ordersOnTime}<span className="text-sm text-muted">/{p.optimized.kpis.ordersTotal}</span></Figure></div></div>
                   </div>
                 </div>
               </Panel>
@@ -197,7 +204,7 @@ export default function Approvals() {
                         <TradeOffs plan={p} />
                         <CompareTable plan={p} compact />
                       </div>
-                    ) : <Gantt ops={p.optimized.ops} changeovers={p.optimized.changeovers} />}
+                    ) : <Gantt schedule={p.optimized} />}
                   </Panel>
                   <Panel index="02" title={tr("Decision explanation")}><Explanation plan={p} /></Panel>
                 </div>
@@ -215,7 +222,10 @@ export default function Approvals() {
                           </div>
                         ))}
                         {p.status === "APPROVED" && (
-                          <Button variant="primary" className="w-full" loading={releasing} onClick={release} icon={<Rocket className="h-4 w-4" />}>{tr("Release to shop floor")}</Button>
+                          <>
+                            <Field label={tr("Released by")} htmlFor="rel"><input id="rel" className={inputCls} value={releaser} placeholder={tr("Your full name")} autoComplete="name" onChange={(e) => setReleaser(e.target.value)} /></Field>
+                            <Button variant="primary" className="w-full" loading={releasing} disabled={!releaser.trim()} onClick={release} icon={<Rocket className="h-4 w-4" />}>{tr("Release to shop floor")}</Button>
+                          </>
                         )}
                         {p.status === "EXECUTED" && p.executedAt && <p className="text-xs text-info">{tr("Released {when} · simulated dispatch", { when: dateTime(p.executedAt) })}</p>}
                       </div>

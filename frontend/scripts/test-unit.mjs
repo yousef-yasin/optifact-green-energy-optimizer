@@ -17,6 +17,7 @@ await build({
   entryPoints: entries, outdir: out, bundle: true, platform: "node", format: "esm", target: "node20",
   outExtension: { ".js": ".mjs" }, logLevel: "warning", sourcemap: "inline",
   define: { "import.meta.env.VITE_DATA_SOURCE": "undefined" },
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" }, // react-dom/server requires node built-ins
 });
 const files = [
   ...fs.readdirSync(out).filter((f) => f.endsWith(".mjs")).map((f) => path.join(out, f)),

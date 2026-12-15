@@ -7,7 +7,7 @@ import { data } from "../data/service";
 import type { Machine, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
 import { machineColor } from "../lib/colors";
-import { deltaPct, fmt, hourLabel, hourRange } from "../lib/format";
+import { deltaPct, fmt, forHorizon, hourLabel, hourRange } from "../lib/format";
 import { ChartTooltip } from "../components/charts";
 import { Badge, Delta, Drawer, EmptyState, ErrorState, Ltr, Meter, PageHeader, PageSkeleton, Panel, Segmented, Stat, cx, inputCls } from "../components/ui";
 import type { Reference } from "../data/service";
@@ -32,7 +32,7 @@ function AssetDetail({ m, plan, ref_ }: { m: Machine; plan: Plan; ref_: Referenc
         <Stat label={tr("Changeover")} value={m.changeoverKw} unit="kW" />
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <Stat label={tr("Energy · 72 h plan")} value={fmt(k.machineKwh[m.id])} unit="kWh" delta={<Delta value={deltaPct(b.machineKwh[m.id], k.machineKwh[m.id])} />} foot={tr("vs baseline")} />
+        <Stat label={forHorizon(tr("Energy · 72 h plan"))} value={fmt(k.machineKwh[m.id])} unit="kWh" delta={<Delta value={deltaPct(b.machineKwh[m.id], k.machineKwh[m.id])} />} foot={tr("vs baseline")} />
         <Stat label={tr("Utilization")} value={fmt(k.machineUtilPct[m.id])} unit="%" delta={<Delta value={k.machineUtilPct[m.id] - b.machineUtilPct[m.id]} good="up" suffix=" pp" />} />
       </div>
       <div>
@@ -114,7 +114,7 @@ export default function Assets() {
         {[
           { l: tr("Installed capacity"), v: fmt(installed), u: "kW" },
           { l: tr("Average utilization"), v: (Object.values(k.machineUtilPct).reduce((a, x) => a + x, 0) / ref.machines.length).toFixed(0), u: "%" },
-          { l: tr("Planned downtime windows"), v: String(ref.downtimes.length), u: tr("in 72 h") },
+          { l: tr("Planned downtime windows"), v: String(ref.downtimes.length), u: forHorizon(tr("in 72 h")) },
           { l: tr("Legacy assets (pre-2012)"), v: String(ref.machines.filter((m) => m.year < 2012).length), u: tr("machines") },
         ].map((x, i) => <div key={x.l} className="tile bg-panel p-5 animate-fade-up" style={{ animationDelay: `${i * 50}ms` }}><Stat label={x.l} value={x.v} unit={x.u} /></div>)}
       </div>
@@ -158,7 +158,7 @@ export default function Assets() {
         )}
       </Panel>
 
-      <Panel index="02" title={tr("Energy by asset · 72 h")} subtitle={tr("Baseline schedule vs active plan")}>
+      <Panel index="02" title={forHorizon(tr("Energy by asset · 72 h"))} subtitle={tr("Baseline schedule vs active plan")}>
         <div className="space-y-3">
           {bars.map((x) => (
             <div key={x.id} className="group grid grid-cols-[56px_1fr_auto] items-center gap-3 text-xs sm:grid-cols-[56px_1fr_150px]">

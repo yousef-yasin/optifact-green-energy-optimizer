@@ -33,6 +33,7 @@
     "event": {
       "enum": [
         "DATASET_LOADED",
+        "DATASET_IMPORTED",
         "MISSION_CREATED",
         "MISSION_REVIEW_CONFIRMED",
         "MISSION_STARTED",

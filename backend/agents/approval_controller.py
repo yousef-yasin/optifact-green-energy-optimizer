@@ -194,6 +194,9 @@ def _apply(agent: Agent, plan_id: str, action: str, reviewer: str, comment: str,
         parent_version = plan.version
         mission_id = plan.mission_id
         baseline = s.scalar(select(Plan).where(Plan.mission_id == mission_id, Plan.kind == "BASELINE"))
+        used = plan.kpis.get("co2e")
+        if used and not ds.info.co2e_enabled:  # keep the factor the mission fetched, so both plans stay comparable
+            ds.info.grid_emission_factor_kg_per_kwh, ds.info.emission_factor_source = used["factor_kg_per_kwh"], used["source"]
         baseline_kpis = baseline.kpis if baseline and baseline.validation.get("passed") else None
     slot_min = ds.info.slot_minutes
 

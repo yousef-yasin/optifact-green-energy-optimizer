@@ -12,5 +12,8 @@
   "transfer_lag_minutes": 30,
   "grid_emission_factor_kg_per_kwh": null,
   "emission_factor_source": null,
-  "tariff_notice": "Illustrative synthetic time-of-use tariff for demonstration. Not an official NEPCO/EDCO/JEPCO/IDECO rate schedule."
+  "tariff_notice": "Illustrative synthetic time-of-use tariff for demonstration. Not an official NEPCO/EDCO/JEPCO/IDECO rate schedule.",
+  "country_code": "JOR",
+  "latitude": 31.95,
+  "longitude": 35.93
 }

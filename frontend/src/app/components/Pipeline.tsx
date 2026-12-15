@@ -1,5 +1,5 @@
 import type { PlanStatus } from "../data/types";
-import type { PipelineStage, StageState } from "../data/pipeline";
+import type { PipelineStage, StageState, ToolCall } from "../data/pipeline";
 import { Ban, Check, Loader2, Minus, X } from "lucide-react";
 import { cx } from "./ui";
 import { tr } from "../i18n/core";
@@ -11,6 +11,31 @@ const VIS: Record<StageState, Vis> = {
 const SR: Record<Vis, string> = {
   done: "(complete)", warn: "(completed with warnings)", run: "(running)", wait: "(waiting)", fail: "(failed)", blocked: "(blocked)", skip: "(not run)",
 };
+
+const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+
+/** The recorded tool calls of one agent: what it asked for, what came back and how long it took. */
+function Evidence({ calls }: { calls: ToolCall[] }) {
+  return (
+    <details data-testid="agent-evidence" className="mt-2">
+      <summary className="cursor-pointer text-[11px] text-muted hover:text-soft">{tr("Evidence: {n} tool calls", { n: calls.length })}</summary>
+      <ul className="mt-2 space-y-2">
+        {calls.map((c, i) => (
+          <li key={i} className="rounded-lg border border-line/70 bg-base/60 px-3 py-2" data-external={c.service ?? undefined}>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span dir="ltr" className="break-all font-mono text-soft">{c.tool}</span>
+              {c.service && <span className="rounded bg-lime/15 px-1.5 py-px text-[10px] text-lime">{tr("External tool")} · <bdi>{c.service}</bdi></span>}
+              {!c.ok && <span className="rounded bg-bad/15 px-1.5 py-px text-[10px] text-bad">{tr("Failed")}</span>}
+              <span dir="ltr" className="num ms-auto font-mono text-faint">{c.ms} ms</span>
+            </div>
+            {c.error && <div dir="auto" className="mt-1 break-words text-xs text-bad">{c.error}</div>}
+            <pre dir="ltr" tabIndex={0} className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-snug text-muted">{`input  ${show(c.input)}\noutput ${show(c.output)}`}</pre>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /**
  * Eight-stage agent pipeline. With `stages` (from the run's trace) each agent shows its real state —
@@ -57,7 +82,7 @@ export function Pipeline({ step, failed, agents = [], unavailable, stages }:
                   : st === "fail" ? <X className="h-3.5 w-3.5" aria-hidden /> : st === "blocked" ? <Ban className="h-3.5 w-3.5" aria-hidden />
                   : st === "skip" ? <Minus className="h-3.5 w-3.5" aria-hidden /> : String(i + 1).padStart(2, "0")}
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 text-sm text-ink">{tr(a.name)}
                   {(st === "fail" || st === "blocked" || st === "skip") && (
                     <span className={cx("rounded px-1.5 py-px font-mono text-[10px] uppercase", st === "fail" ? "bg-bad/15 text-bad" : st === "blocked" ? "bg-amber/15 text-amber" : "text-faint")}>
@@ -65,9 +90,12 @@ export function Pipeline({ step, failed, agents = [], unavailable, stages }:
                     </span>
                   )}
                   <span className="sr-only">{tr(SR[st])}</span>
+                  {"calls" in a && [...new Set(a.calls?.filter((c) => c.service && c.ok).map((c) => c.service))].map((s) => <span key={s} className="rounded bg-lime/15 px-1.5 py-px text-[10px] text-lime"><bdi>{s}</bdi></span>)}
+                  {"ms" in a && a.ms != null && <span dir="ltr" className="num font-mono text-[10px] text-faint">{(a.ms / 1000).toFixed(1)} s</span>}
                 </div>
                 <div className="text-xs leading-snug text-muted">{tr(a.role)}</div>
                 {showSummary && <div dir="auto" data-testid="agent-summary" className={cx("mt-1 break-words text-xs leading-snug", st === "fail" ? "text-bad" : st === "done" ? "text-soft" : "text-amber")}>{a.summary}</div>}
+                {"calls" in a && !!a.calls?.length && <Evidence calls={a.calls} />}
               </div>
             </li>
           );

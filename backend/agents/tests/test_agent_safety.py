@@ -288,6 +288,12 @@ def test_duplicate_machine_and_routing_are_blocking_data_errors():
     assert {"DUPLICATE_MACHINE", "DUPLICATE_ROUTING"} <= {i["code"] for i in issues if i["severity"] == "CRITICAL"}
 
 
+@pytest.fixture(autouse=True)
+def enough_memory(monkeypatch):
+    """The model is mocked here, so the result must not depend on this computer's free memory."""
+    monkeypatch.setattr(llm, "free_ram_gb", lambda: 64.0)
+
+
 def test_ollama_retries_transient_failure_and_falls_back(monkeypatch):
     monkeypatch.setattr(llm, "llm_status", lambda: {"available": True})
     calls = []

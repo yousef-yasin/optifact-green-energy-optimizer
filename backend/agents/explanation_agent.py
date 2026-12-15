@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from . import external_tools
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 from .llm import phrase_with_llm
 from .decision_evidence import decision_evidence, evidence_narrative
@@ -94,6 +95,8 @@ def narrative(solver: dict[str, Any], cmp: dict[str, Any], base: dict[str, Any],
                  + (f"; late: {', '.join(l['order_id'] for l in late)}." if late else "."))
     lines.append(f"Independent validation: {validation['summary']}.")
     if opt.get("co2e"):
+        if base.get("co2e"):
+            lines.append(f"Estimated CO2e changes from {base['co2e']['kg']} kg to {opt['co2e']['kg']} kg.")
         lines.append(f"Estimated CO2e {opt['co2e']['kg']} kg using {opt['co2e']['factor_kg_per_kwh']} kg/kWh "
                      f"({opt['co2e']['source']}).")
     else:
@@ -184,6 +187,16 @@ class ExplanationAgent(Agent):
                                      state.config.weights, state.baseline_eval.get("assignment") if state.baseline_eval else None))
             state.facts["decision_evidence"] = evidence
             text += " " + evidence_narrative(evidence)
+        weather = state.facts.get("weather")
+        if weather:
+            rel = self.tool("relate_plan_to_weather", {"kind": weather["kind"], "hours": weather["hours_covered"]},
+                            lambda: external_tools.plan_against_weather(weather, state.optimized["kpis"]))
+            state.facts["plan_weather"] = rel
+            text += (f" Weather ({weather['service']}, {weather['kind']}): {weather['min_temperature_c']} to "
+                     f"{weather['max_temperature_c']} °C; {rel['pct_in_sunny_hours']}% of the plan's energy falls in hours with "
+                     f"at least {weather['thresholds']['sunny_w_m2']:.0f} W/m² of sunshine, and {rel['hot_production_hours']} "
+                     f"production hours are at {weather['thresholds']['hot_c']:.0f} °C or hotter. This is information for the "
+                     "reviewer; the optimization does not use the weather.")
         facts = {"comparison": cmp, "solver": {k: v for k, v in state.solver.items() if k != "assignment"},
                  "kpis": state.optimized["kpis"] if state.optimized else None, "text_numbers": text}
         llm = self.tool("llm_phrase_with_numeric_grounding", {"enabled_by_config": True},

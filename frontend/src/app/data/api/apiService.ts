@@ -5,7 +5,7 @@
  * UI view-models in ../types. Every failure propagates as a rejected promise
  * (ApiError / NoDataError) — this adapter never substitutes mock data.
  */
-import { api as defaultApi, type Kpis as ApiKpis, type Mission, type Plan as ApiPlan, type PlanDetail } from "../../../lib/api";
+import { ApiError, api as defaultApi, workbookUrl, type Kpis as ApiKpis, type Mission, type Plan as ApiPlan, type PlanDetail } from "../../../lib/api";
 import type { DataService, Reference, Telemetry } from "../service";
 import { formatDetails } from "../../lib/audit";
 import { setHorizonStart } from "../../lib/format";
@@ -23,6 +23,7 @@ export class NoDataError extends Error {
 export const isNoDataError = (e: unknown): e is NoDataError => e instanceof Error && (e as { empty?: unknown }).empty === true;
 
 export type ApiClient = typeof defaultApi;
+const DATASET_KEY = "optifact.dataset";
 export interface ApiServiceOptions {
   client?: ApiClient;
   datasetId?: string;
@@ -66,6 +67,7 @@ const mapKpis = (k: ApiKpis, slotMinutes: number): Kpis => ({
   maxDemandKw: k.max_demand_kw, demandWindowMin: slotMinutes, wasteKg: k.waste_kg, scrapKg: k.scrap_kg, purgeKg: k.purge_kg,
   changeovers: k.changeover_count, ordersOnTime: k.orders_on_time, ordersTotal: k.orders_total,
   makespanH: k.makespan_hours, intensityKwhPerKg: k.energy_intensity_kwh_per_kg, goodOutputKg: k.good_output_kg,
+  co2eKg: k.co2e?.kg ?? null,
   machineKwh: k.machine_kwh ?? {}, machineUtilPct: k.machine_utilization_pct ?? {},
 });
 
@@ -155,7 +157,22 @@ export function toSummary(p: Plan): PlanSummary {
 // ── service ───────────────────────────────────────────────────────────────
 export function createApiService(opts: ApiServiceOptions = {}): DataService {
   const client = opts.client ?? defaultApi;
-  const datasetId = opts.datasetId ?? "demo-plastics-plant";
+  const demoId = opts.datasetId ?? "demo-plastics-plant";
+  let datasetId = demoId;
+  try { datasetId = (!opts.datasetId && localStorage.getItem(DATASET_KEY)) || demoId; } catch { /* storage unavailable */ }
+  const select = (id: string) => {
+    datasetId = id;
+    try { localStorage.setItem(DATASET_KEY, id); } catch { /* kept for this visit only */ }
+  };
+  /** The remembered data set is gone when the server uses another database: return to the demo plant instead of failing. */
+  const activeDataset = async () => {
+    try { return await client.dataset(datasetId); }
+    catch (e) {
+      if (!(e instanceof ApiError && e.status === 404) || datasetId === demoId) throw e;
+      select(demoId);
+      return client.dataset(demoId);
+    }
+  };
   const pollMs = opts.pollMs ?? 1000;
   const maxWaitMs = opts.maxWaitMs ?? 15 * 60_000;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -172,7 +189,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
     let p = slotCache.get(id);
     if (!p) {
       p = client.dataset(id).then((d) => {
-        if (d.info.horizon_start) setHorizonStart(d.info.horizon_start); // a mission snapshot keeps the plant's own start
+        if (d.info.horizon_start) setHorizonStart(d.info.horizon_start, d.info.horizon_hours); // a mission snapshot keeps the plant's own start
         return d.info.slot_minutes;
       });
       p.catch(() => slotCache.delete(id)); // let a retry ask the server again
@@ -188,7 +205,8 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
 
   /** Every non-baseline plan across all missions, newest first. */
   async function allPlans(): Promise<Plan[]> {
-    const missions = await client.missions();
+    await activeDataset();
+    const missions = await client.missions(datasetId);
     for (const m of missions) missionCache.set(m.id, m);
     const details = await Promise.all(missions.map((m) => client.mission(m.id)));
     const ids = details.flatMap((d) => d.plans.filter((p) => p.kind !== "BASELINE").map((p) => p.id));
@@ -197,7 +215,8 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
   }
 
   async function activePlan(): Promise<Plan> {
-    const ov = await client.overview();
+    await activeDataset();
+    const ov = await client.overview(datasetId);
     if (ov.latest_plan) return getPlan(ov.latest_plan.plan_id);
     const plans = await allPlans();
     const pick = plans.find((p) => p.status === "EXECUTED") ?? plans.find((p) => p.status === "APPROVED") ?? plans[0];
@@ -208,11 +227,19 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
   return {
     source: "api",
     persistence: () => null,
+    factoryData: {
+      activeId: () => datasetId, select, workbookUrl,
+      list: async () => (await client.datasets()).filter((d) => !d.source.startsWith("Mission snapshot of ")),
+      raw: (id) => client.dataset(id),
+      save: ({ derived: _derived, ...dataset }, by) => client.createDataset(dataset, by),
+      importFile: (f, by) => client.importDataset(f, by),
+    },
+    agentRuns: async (planId) => stagesFromTrace(await client.trace((await client.plan(planId)).plan.mission_id)),
     resetDemo: async () => { await client.resetDemo(); missionCache.clear(); slotCache.clear(); },
     reference: async (): Promise<Reference> => {
-      const [ds, agents] = await Promise.all([client.dataset(datasetId), client.agents()]);
+      const [ds, agents] = await Promise.all([activeDataset(), client.agents()]);
       const i = ds.info;
-      setHorizonStart(i.horizon_start);
+      setHorizonStart(i.horizon_start, i.horizon_hours);
       return {
         site: {
           id: i.id, name: i.name, sector: i.sector, location: i.location_label, currency: i.currency,
@@ -241,7 +268,7 @@ export function createApiService(opts: ApiServiceOptions = {}): DataService {
     activePlan,
     runOptimization: async (cfg, createdBy, onStep) => {
       const m = await client.createMission({
-        name: cfg.name, weights: toBackendWeights(cfg.weights),
+        dataset_id: datasetId, name: cfg.name, weights: toBackendWeights(cfg.weights),
         scenario: { demand_multiplier: cfg.demandMultiplier, deadline_shift_hours: cfg.deadlineShiftH, enforce_material_constraints: cfg.enforceMaterials },
         time_limit_s: cfg.timeLimitS, workers: cfg.workers, created_by: createdBy,
       });

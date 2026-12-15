@@ -11,6 +11,7 @@ import { I18nProvider, useT } from "./app/i18n/I18nProvider";
 
 const Overview = lazy(() => import("./app/pages/Overview"));
 const Optimization = lazy(() => import("./app/pages/Optimization"));
+const FactoryData = lazy(() => import("./app/pages/FactoryData"));
 const Assets = lazy(() => import("./app/pages/Assets"));
 const Analytics = lazy(() => import("./app/pages/Analytics"));
 const Reports = lazy(() => import("./app/pages/Reports"));
@@ -32,7 +33,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route element={<Shell />}>
               <Route index element={<Suspense fallback={<PageSkeleton />}><Overview /></Suspense>} />
               {([
-                ["optimization", Optimization], ["assets", Assets], ["analytics", Analytics],
+                ["optimization", Optimization], ["data", FactoryData], ["assets", Assets], ["analytics", Analytics],
                 ["reports", Reports], ["approvals", Approvals], ["settings", Settings],
               ] as const).map(([path, C]) => (
                 <Route key={path} path={path} element={<Suspense fallback={<PageSkeleton />}><C /></Suspense>} />

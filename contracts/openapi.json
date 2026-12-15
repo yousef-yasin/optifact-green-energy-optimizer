@@ -238,6 +238,7 @@
           "event": {
             "enum": [
               "DATASET_LOADED",
+              "DATASET_IMPORTED",
               "MISSION_CREATED",
               "MISSION_REVIEW_CONFIRMED",
               "MISSION_STARTED",
@@ -295,6 +296,27 @@
           "kind"
         ],
         "title": "AvoidPeak",
+        "type": "object"
+      },
+      "Body_import_dataset": {
+        "properties": {
+          "created_by": {
+            "default": "planner",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Created By",
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_dataset",
         "type": "object"
       },
       "Changeover": {
@@ -593,6 +615,28 @@
         "title": "CostDecomposition",
         "type": "object"
       },
+      "DatasetCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetSummary"
+          },
+          "warnings": {
+            "description": "Problems that do not prevent planning, e.g. an order window that is too short.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "warnings"
+        ],
+        "title": "DatasetCreated",
+        "type": "object"
+      },
       "DatasetDerived": {
         "additionalProperties": false,
         "description": "Values derived from the dataset by the planning model (not stored inputs).",
@@ -714,6 +758,30 @@
           "derived"
         ],
         "title": "DatasetDetail",
+        "type": "object"
+      },
+      "DatasetIn": {
+        "description": "Body of POST /api/datasets: the tables of a factory, in the shape GET /api/datasets/{id} returns (without `derived`).",
+        "properties": {
+          "created_by": {
+            "default": "planner",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Created By",
+            "type": "string"
+          },
+          "dataset": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Dataset",
+            "type": "object"
+          }
+        },
+        "required": [
+          "dataset"
+        ],
+        "title": "DatasetIn",
         "type": "object"
       },
       "DatasetResetResponse": {
@@ -1293,6 +1361,18 @@
       "FactoryInfo": {
         "additionalProperties": false,
         "properties": {
+          "country_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Code"
+          },
           "currency": {
             "default": "JOD",
             "title": "Currency",
@@ -1350,9 +1430,35 @@
             "title": "Is Synthetic",
             "type": "boolean"
           },
+          "latitude": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
           "location_label": {
             "title": "Location Label",
             "type": "string"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
           },
           "name": {
             "title": "Name",
@@ -1395,7 +1501,10 @@
           "transfer_lag_minutes",
           "grid_emission_factor_kg_per_kwh",
           "emission_factor_source",
-          "tariff_notice"
+          "tariff_notice",
+          "country_code",
+          "latitude",
+          "longitude"
         ],
         "title": "FactoryInfo",
         "type": "object"
@@ -5224,6 +5333,62 @@
           }
         },
         "summary": "List Datasets"
+      },
+      "post": {
+        "description": "Store factory data entered by a user. All problems are returned together, one per line.",
+        "operationId": "create_dataset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ],
+                  "description": "Either a request-schema violation (detail is a list) or a business-rule violation such as REJECT without a reason (detail is a string).",
+                  "title": "Response 422 Create Dataset"
+                }
+              }
+            },
+            "description": "Schema violation (list detail) or business-rule violation (string detail)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Create Dataset"
       }
     },
     "/api/datasets/demo/reset": {
@@ -5252,6 +5417,64 @@
           }
         },
         "summary": "Reset Demo"
+      }
+    },
+    "/api/datasets/import": {
+      "post": {
+        "description": "Store factory data from an Excel workbook (see GET /api/datasets/{id}/workbook.xlsx for the format).",
+        "operationId": "import_dataset",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_dataset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ],
+                  "description": "Either a request-schema violation (detail is a list) or a business-rule violation such as REJECT without a reason (detail is a string).",
+                  "title": "Response 422 Import Dataset"
+                }
+              }
+            },
+            "description": "Schema violation (list detail) or business-rule violation (string detail)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Import Dataset"
       }
     },
     "/api/datasets/{dataset_id}": {
@@ -5311,6 +5534,66 @@
           }
         },
         "summary": "Get Dataset"
+      }
+    },
+    "/api/datasets/{dataset_id}/workbook.xlsx": {
+      "get": {
+        "operationId": "dataset_workbook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The data set as an editable Excel workbook."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error. `detail` carries an error reference for the server log; never a stack trace."
+          }
+        },
+        "summary": "Dataset Workbook"
       }
     },
     "/api/docs/technical-description.pdf": {
@@ -5415,6 +5698,24 @@
     "/api/missions": {
       "get": {
         "operationId": "list_missions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5429,6 +5730,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
           },
           "500": {
             "content": {
@@ -5815,7 +6126,26 @@
     },
     "/api/overview": {
       "get": {
+        "description": "The demo plant and all missions by default; with `dataset_id`, that plant and only its missions.",
         "operationId": "overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5836,6 +6166,16 @@
               }
             },
             "description": "Referenced dataset, mission or plan does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Request does not match the declared schema."
           },
           "500": {
             "content": {

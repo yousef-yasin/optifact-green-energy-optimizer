@@ -9,7 +9,7 @@ import { dirOf, getLang, tr } from "../i18n/core";
 import { detailLabel, eventLabel } from "../lib/audit";
 import { nextTariffChange, priceText, startClock, tariffAt } from "../lib/plant";
 import { useT } from "../i18n/I18nProvider";
-import { BAND_LABEL, deltaPct, fmt, hourLabel, relTime } from "../lib/format";
+import { BAND_LABEL, deltaPct, fmt, forHorizon, hourLabel, relTime } from "../lib/format";
 import { BAND_SOLID, SERIES } from "../lib/colors";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
 import { Button, CountUp, Delta, ErrorState, Figure, Ltr, Meter, Micro, MockTag, PageHeader, PageSkeleton, Panel, Segmented, Spark, StateIndicator, StatusBadge, cx } from "../components/ui";
@@ -112,7 +112,7 @@ export default function Overview() {
           </div>
           {/* savings */}
           <div className="p-5 sm:p-6">
-            <div className="text-xs text-muted">{tr("Simulated savings vs baseline · 72 h")}</div>
+            <div className="text-xs text-muted">{forHorizon(tr("Simulated savings vs baseline · 72 h"))}</div>
             <div className="mt-3 flex items-baseline gap-2">
               <Figure className="gap-2">
                 <span className="num text-[44px] font-semibold leading-none tracking-[-0.03em] text-lime drop-shadow-[0_0_24px_rgba(198,244,50,.25)]"><CountUp value={b.costJod - k.costJod} format={(n) => fmt(n)} /></span>
@@ -161,9 +161,9 @@ export default function Overview() {
       </section>
 
       {/* ── KPI tiles ───────────────────────────────────────────────────── */}
-      <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 xl:grid-cols-4" role="list" aria-label={tr("Key indicators, 72 hour plan")}>
+      <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 xl:grid-cols-4" role="list" aria-label={forHorizon(tr("Key indicators, 72 hour plan"))}>
         {[
-          { label: tr("Energy · 72 h plan"), v: k.totalKwh, f: (n: number) => fmt(n), unit: "kWh", d: deltaPct(b.totalKwh, k.totalKwh), foot: [rowLabel({ key: "maxDemandKw", label: "Max demand" }, k), `${fmt(k.maxDemandKw)} kW`, deltaPct(b.maxDemandKw, k.maxDemandKw)] as const,
+          { label: forHorizon(tr("Energy · 72 h plan")), v: k.totalKwh, f: (n: number) => fmt(n), unit: "kWh", d: deltaPct(b.totalKwh, k.totalKwh), foot: [rowLabel({ key: "maxDemandKw", label: "Max demand" }, k), `${fmt(k.maxDemandKw)} kW`, deltaPct(b.maxDemandKw, k.maxDemandKw)] as const,
             viz: <Spark values={p.optimized.hourly.map((x) => x.kw)} height={30} /> },
           { label: tr("Electricity cost"), v: k.costJod, f: (n: number) => fmt(n), unit: "JOD", d: deltaPct(b.costJod, k.costJod), foot: [tr("Avg. price"), `${(k.costJod / k.totalKwh).toFixed(3)} JOD/kWh`, deltaPct(b.costJod / b.totalKwh, k.costJod / k.totalKwh)] as const,
             viz: <Spark values={p.optimized.hourly.map((x) => x.kw * x.price)} height={30} /> },
@@ -193,7 +193,7 @@ export default function Overview() {
       {/* ── load profile + equipment ────────────────────────────────────── */}
       <div className="grid gap-5 xl:grid-cols-[1fr_400px]">
         <Panel index="01" instrument title={tr("Load profile")} subtitle={tr("Hourly demand of the active plan against the baseline schedule, over tariff bands")}
-          actions={<Segmented label={tr("Range")} size="sm" value={range} onChange={setRange} options={[{ value: "24", label: tr("Today") }, { value: "72", label: tr("72 h horizon") }]} />}>
+          actions={<Segmented label={tr("Range")} size="sm" value={range} onChange={setRange} options={[{ value: "24", label: tr("Today") }, { value: "72", label: forHorizon(tr("72 h horizon")) }]} />}>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
             <Legend items={[{ label: tr("Optimized plan"), color: SERIES.optimized }, { label: tr("Baseline"), color: SERIES.baseline, dashed: true }]} />
             <BandLegend />

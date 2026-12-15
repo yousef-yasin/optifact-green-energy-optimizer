@@ -31,6 +31,10 @@ class FactoryInfo(BaseModel):
     grid_emission_factor_kg_per_kwh: Optional[float] = Field(default=None, ge=0)
     emission_factor_source: Optional[str] = None
     tariff_notice: str = ""
+    # Used only by the external tools. Without them the tools are not called and the mission runs as before.
+    country_code: Optional[str] = Field(default=None, pattern=r"^[A-Z]{3}$")  # ISO 3166-1 alpha-3, e.g. JOR
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
     @property
     def co2e_enabled(self) -> bool:

@@ -8,12 +8,12 @@ import type { Band, Plan } from "../data/types";
 import { useAsync } from "../lib/hooks";
 import { changeoverInsight, molderInsight } from "../lib/planInsights";
 import { BAND_SOLID, SERIES, machineColor } from "../lib/colors";
-import { BAND_LABEL, dayLabel, deltaPct, fmt, hourLabel } from "../lib/format";
+import { BAND_LABEL, dayLabel, deltaPct, fmt, forHorizon, hourLabel } from "../lib/format";
 import { ChartTooltip } from "../components/charts";
 import { Button, Delta, ErrorState, Ltr, PageHeader, PageSkeleton, Panel, Segmented, cx, inputCls } from "../components/ui";
 
 type Range = "all" | "d1" | "d2" | "d3";
-const RANGES: Record<Range, [number, number]> = { all: [0, 72], d1: [0, 24], d2: [24, 48], d3: [48, 72] };
+const RANGES: Record<Range, [number, number]> = { all: [0, 24 * 14], d1: [0, 24], d2: [24, 48], d3: [48, 72] };
 
 function insights(p: Plan, ref: Reference) {
   const b = p.baseline.kpis, o = p.optimized.kpis;
@@ -26,8 +26,8 @@ function insights(p: Plan, ref: Reference) {
   out.push({ tone: peakShift > 0 ? "lime" : "amber", title: peakShift > 0 ? tr("{kwh} kWh moved out of peak", { kwh: fmt(peakShift) }) : tr("Peak consumption increased"), body: tr("Peak-band share is {o}% (baseline {b}%). Peak energy costs {x}× off-peak in this tariff.", { o: o.peakSharePct.toFixed(1), b: b.peakSharePct.toFixed(1), x: priceRatio }) });
   if (o.maxDemandKw > b.maxDemandKw) out.push({ tone: "amber", title: tr("Higher maximum demand"), body: tr("Compressing work into cheaper windows lifts the maximum {n}-minute demand to {kw} kW (+{d}). Raise the peak weight if demand charges apply.", { n: o.demandWindowMin, kw: fmt(o.maxDemandKw), d: fmt(o.maxDemandKw - b.maxDemandKw) }) });
   const co = changeoverInsight(p);
-  if (co?.improved) out.push({ tone: "lime", title: tr("Fewer changeovers, less purge"), body: tr("{n} fewer mold/colour changes saves {kg} kg of purge resin over 72 h.", { n: co.fewer, kg: fmt(co.purgeSavedKg) }) });
-  else if (co) out.push({ tone: "amber", title: tr("Changeovers or purge increased"), body: tr("Changeovers go from {b} to {o} and purge resin from {bk} kg to {ok} kg over 72 h.", { b: b.changeovers, o: o.changeovers, bk: fmt(b.purgeKg), ok: fmt(o.purgeKg) }) });
+  if (co?.improved) out.push({ tone: "lime", title: tr("Fewer changeovers, less purge"), body: forHorizon(tr("{n} fewer mold/colour changes saves {kg} kg of purge resin over 72 h.", { n: co.fewer, kg: fmt(co.purgeSavedKg) })) });
+  else if (co) out.push({ tone: "amber", title: tr("Changeovers or purge increased"), body: forHorizon(tr("Changeovers go from {b} to {o} and purge resin from {bk} kg to {ok} kg over 72 h.", { b: b.changeovers, o: o.changeovers, bk: fmt(b.purgeKg), ok: fmt(o.purgeKg) })) });
   const util = Object.entries(o.machineUtilPct).sort((a, c) => a[1] - c[1])[0];
   out.push({ tone: "amber", title: tr("{id} is under-used", { id: util[0] }), body: tr("Only {pct}% utilization in the horizon. Its rated standby draw is {kw} kW while idle.", { pct: util[1].toFixed(0), kw: ref.machines.find((m) => m.id === util[0])?.standbyKw ?? "–" }) });
   return out;
@@ -85,7 +85,7 @@ export default function Analytics() {
         } />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented label={tr("Time range")} value={range} onChange={setRange} options={[{ value: "all", label: tr("72 h") }, { value: "d1", label: tr("Day 1") }, { value: "d2", label: tr("Day 2") }, { value: "d3", label: tr("Day 3") }]} />
+        <Segmented label={tr("Time range")} value={range} onChange={setRange} options={[{ value: "all", label: forHorizon(tr("72 h")) }, { value: "d1", label: tr("Day 1") }, { value: "d2", label: tr("Day 2") }, { value: "d3", label: tr("Day 3") }]} />
         <div className="flex flex-wrap gap-5 text-sm">
           <span className="text-muted">{tr("Energy")} <Ltr className="num ms-1 font-mono text-ink">{fmt(rangeKwh)} kWh</Ltr></span>
           <span className="text-muted">{tr("Cost")} <Ltr className="num ms-1 font-mono text-ink">{fmt(sumO, 1)} JOD</Ltr> <Delta className="ms-1" value={deltaPct(sumB, sumO)} /></span>

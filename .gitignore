@@ -44,3 +44,6 @@ artifacts/demo_reports/
 .idea/
 Thumbs.db
 .DS_Store
+
+# --- Disposable demo databases (scripts/start_demo.ps1) ---
+.demo/

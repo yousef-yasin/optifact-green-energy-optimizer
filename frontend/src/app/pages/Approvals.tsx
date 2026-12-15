@@ -85,7 +85,7 @@ function DecisionPanel({ plan, onDone }: { plan: Plan; onDone: (p: Plan) => void
               </select>
             </Field>
             <Field label={tr("Start · {t}", { t: hourLabel(start) })} htmlFor="st">
-              <NumberInput id="st" min={0} max={71} step={0.25} value={start} onChange={setStart} />
+              <NumberInput id="st" min={0} max={Math.max(1, plan.optimized.hourly.length) - 1} step={0.25} value={start} onChange={setStart} />
             </Field>
           </div>
           {reference.error && <p role="alert" className="text-xs text-amber">{tr("Plant data could not be loaded, so other eligible machines cannot be listed.")}</p>}

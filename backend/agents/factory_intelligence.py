@@ -6,6 +6,7 @@ from typing import Any
 
 from core.domain import FactoryDataset
 
+from . import external_tools
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 
 
@@ -72,6 +73,15 @@ class FactoryIntelligenceAgent(Agent):
         load = self.tool("compute_capacity_load",
                          {"demand_multiplier": state.config.scenario.demand_multiplier},
                          lambda: capacity_load(ds, state.config.scenario.demand_multiplier))
+        weather, weather_note = None, None
+        if external_tools.enabled() and ds.info.latitude is not None and ds.info.longitude is not None:
+            try:
+                weather = self.tool("fetch_site_weather", {"latitude": ds.info.latitude, "longitude": ds.info.longitude,
+                                    "from": ds.info.horizon_start.isoformat(), "hours": ds.info.horizon_hours},
+                                    lambda: external_tools.site_weather(ds.info))
+                state.facts["weather"] = weather
+            except external_tools.ExternalToolError as exc:
+                weather_note = f"Weather is not available: {exc}."
         state.facts["factory"] = model
         state.facts["capacity"] = load
         b = load["bottleneck"]
@@ -83,4 +93,11 @@ class FactoryIntelligenceAgent(Agent):
         if over:
             status = AgentStatus.WARNING
             summary += f" {len(over)} machine group(s) exceed 100% load: plan is likely infeasible."
-        return AgentOutcome(status=status, summary=summary, output={"model": model, "capacity": load})
+        if weather:
+            summary += (f" {weather['service']} {weather['kind']}: {weather['min_temperature_c']} to "
+                        f"{weather['max_temperature_c']} °C over the horizon.")
+        elif weather_note:
+            status = AgentStatus.WARNING
+            summary += f" {weather_note}"
+        return AgentOutcome(status=status, summary=summary, output={"model": model, "capacity": load,
+                                                                     "weather": weather, "weather_note": weather_note})

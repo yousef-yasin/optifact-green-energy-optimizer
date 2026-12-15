@@ -37,6 +37,7 @@ def build() -> FactoryDataset:
         transfer_lag_minutes=30,
         grid_emission_factor_kg_per_kwh=None,
         emission_factor_source=None,
+        country_code="JOR", latitude=31.95, longitude=35.93,  # Amman: gives the fictional site a grid and a climate
         tariff_notice=("Illustrative synthetic time-of-use tariff for demonstration. "
                        "Not an official NEPCO/EDCO/JEPCO/IDECO rate schedule."),
     )

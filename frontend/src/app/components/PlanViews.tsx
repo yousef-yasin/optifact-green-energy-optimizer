@@ -1,5 +1,5 @@
 import type { Plan } from "../data/types";
-import { COMPARE_ROWS, SOLVER_QUALITY_COPY, changeOf, rowLabel, solverQuality, tradeOffs } from "../lib/planInsights";
+import { COMPARE_ROWS, SOLVER_QUALITY_COPY, changeOf, rowLabel, solverQuality, tradeOffs, type CompareRow } from "../lib/planInsights";
 import { deltaPct, fmt } from "../lib/format";
 import { CheckIcon, Delta, Ltr, cx } from "./ui";
 import { getLang, tr } from "../i18n/core";
@@ -7,7 +7,10 @@ import { getLang, tr } from "../i18n/core";
 export { COMPARE_ROWS } from "../lib/planInsights";
 
 export function CompareTable({ plan, compact }: { plan: Plan; compact?: boolean }) {
-  const rows = compact ? COMPARE_ROWS.slice(0, 7) : COMPARE_ROWS;
+  // CO2e appears only when both plans have an estimate from a documented grid factor
+  const co2: CompareRow[] = plan.baseline.kpis.co2eKg != null && plan.optimized.kpis.co2eKg != null
+    ? [{ key: "co2eKg", label: "Estimated CO2e", unit: "kg", get: (k) => k.co2eKg ?? 0, good: "down" }] : [];
+  const rows = [...(compact ? COMPARE_ROWS.slice(0, 7) : COMPARE_ROWS), ...co2];
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[440px] text-sm">

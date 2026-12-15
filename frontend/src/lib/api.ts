@@ -85,6 +85,7 @@ export interface FactoryInfo {
   id: string; name: string; sector: string; location_label: string; currency: string; is_synthetic: boolean; data_notice: string;
   horizon_start: string; horizon_hours: number; slot_minutes: number; transfer_lag_minutes: number;
   grid_emission_factor_kg_per_kwh: number | null; emission_factor_source: string | null; tariff_notice: string;
+  country_code: string | null; latitude: number | null; longitude: number | null;
 }
 export interface Dataset {
   info: FactoryInfo; machines: MachineRec[];
@@ -101,6 +102,9 @@ export interface Dataset {
     operations: { op_id: string; stage: string; options: { machine_id: string; hours: number; kwh: number; kwh_per_1000_units: number; scrap_kg: number }[] }[];
   };
 }
+export interface DatasetSummary { id: string; name: string; is_synthetic: boolean; source: string }
+/** A stored user data set; `warnings` are problems that do not prevent planning. */
+export interface DatasetCreated { dataset: DatasetSummary; warnings: string[] }
 export interface LlmStatus { mode: string; available: boolean; model: string | null; detail: string }
 export interface Overview {
   factory: FactoryInfo;
@@ -116,7 +120,8 @@ export class ApiError extends Error {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+  // a FormData body must set its own content type (it carries the multipart boundary)
+  const r = await fetch(path, { ...(init?.body instanceof FormData ? {} : { headers: { "Content-Type": "application/json" } }), ...init });
   if (!r.ok) {
     let msg = r.statusText;
     try {
@@ -128,14 +133,24 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+const forPlant = (id?: string) => (id ? `?dataset_id=${encodeURIComponent(id)}` : "");
+
 export const api = {
-  overview: () => req<Overview>("/api/overview"),
+  overview: (datasetId?: string) => req<Overview>(`/api/overview${forPlant(datasetId)}`),
   dataset: (id = "demo-plastics-plant") => req<Dataset>(`/api/datasets/${id}`),
   resetDemo: () => req<{ status: string }>("/api/datasets/demo/reset", { method: "POST" }),
-  missions: () => req<Mission[]>("/api/missions"),
+  missions: (datasetId?: string) => req<Mission[]>(`/api/missions${forPlant(datasetId)}`),
+  datasets: () => req<DatasetSummary[]>("/api/datasets"),
+  createDataset: (dataset: unknown, createdBy: string) =>
+    req<DatasetCreated>("/api/datasets", { method: "POST", body: JSON.stringify({ dataset, created_by: createdBy }) }),
+  importDataset: (file: File, createdBy: string) => {
+    const form = new FormData();
+    form.append("file", file); form.append("created_by", createdBy);
+    return req<DatasetCreated>("/api/datasets/import", { method: "POST", body: form });
+  },
   mission: (id: string) => req<MissionDetail>(`/api/missions/${id}`),
   trace: (id: string) => req<Trace>(`/api/missions/${id}/trace`),
-  createMission: (cfg: MissionConfig & { created_by: string }) =>
+  createMission: (cfg: MissionConfig & { created_by: string; dataset_id?: string }) =>
     req<Mission>("/api/missions", { method: "POST", body: JSON.stringify(cfg) }),
   plan: (id: string) => req<PlanDetail>(`/api/plans/${id}`),
   decide: (id: string, body: { action: string; reviewer: string; comment: string; modifications?: { op_id: string; machine_id?: string; start_hour?: number }[] }) =>
@@ -147,4 +162,5 @@ export const api = {
   health: () => req<{ status: string; ortools: string; llm: LlmStatus; agents: string[] }>("/api/health"),
 };
 
+export const workbookUrl = (datasetId: string) => `/api/datasets/${encodeURIComponent(datasetId)}/workbook.xlsx`;
 export const reportUrl = (planId: string, fmt: "pdf" | "xlsx" | "csv") => `/api/plans/${planId}/report.${fmt}`;

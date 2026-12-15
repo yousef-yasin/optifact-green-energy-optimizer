@@ -15,7 +15,11 @@ export const deltaPct = (from: number, to: number) => (from === 0 ? 0 : ((to - f
  * Until it is known (or when the source has none) hours are labelled "Day 1 06:00": a weekday is never invented.
  */
 let start: number | null = null;
-export const setHorizonStart = (iso: string | null | undefined) => {
+let horizonHours = 72;
+/** UI labels are written for the 72 h demo horizon; show the loaded plant's own length instead. */
+export const forHorizon = (label: string) => label.replace(/(?<!\d)72(?=\s(?:h\b|hour|ساعة))/, String(horizonHours));
+export const setHorizonStart = (iso: string | null | undefined, hours?: number) => {
+  if (hours) horizonHours = hours;
   const t = iso ? new Date(iso).getTime() : NaN;
   start = Number.isNaN(t) ? null : t;
 };

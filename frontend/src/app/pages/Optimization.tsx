@@ -11,7 +11,7 @@ import type { Plan, ScenarioConfig, Weights } from "../data/types";
 import { useAsync } from "../lib/hooks";
 import { useSettings, useToast } from "../lib/settings";
 import { SERIES } from "../lib/colors";
-import { fmt, relTime, signedPct } from "../lib/format";
+import { fmt, forHorizon, relTime, signedPct } from "../lib/format";
 import { BandLegend, Legend, LoadProfile } from "../components/charts";
 import { Gantt } from "../components/Gantt";
 import { CompareTable, EnglishNote, Explanation, SolverDetails, TradeOffs, ValidationList } from "../components/PlanViews";
@@ -77,7 +77,7 @@ export default function Optimization() {
 
   async function open(id: string) {
     setOpening(id);
-    try { setResult(await data.getPlan(id)); setStages(null); setView("summary"); setRunError(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    try { setResult(await data.getPlan(id)); setStages((await data.agentRuns?.(id)) ?? null); setView("summary"); setRunError(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
     catch (e) { toast("bad", (e as Error).message); }
     finally { setOpening(null); }
   }
@@ -167,7 +167,7 @@ export default function Optimization() {
               )}
               {view === "summary" ? (
                 <>
-                  <Panel title={tr("Load profile · 72 h")} actions={<BandLegend />}>
+                  <Panel title={forHorizon(tr("Load profile · 72 h"))} actions={<BandLegend />}>
                     <div className="mb-3"><Legend items={[{ label: tr("Optimized"), color: SERIES.optimized }, { label: tr("Baseline"), color: SERIES.baseline, dashed: true }]} /></div>
                     <LoadProfile baseline={result.baseline.hourly} optimized={result.optimized.hourly} height={260} />
                   </Panel>

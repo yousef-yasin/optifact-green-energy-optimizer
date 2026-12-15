@@ -14,6 +14,7 @@ import { getMockService } from "./mock/mockService";
 import { createApiService } from "./api/apiService";
 import type { LoadStatus } from "./storage";
 import type { PipelineStage } from "./pipeline";
+import type { Dataset, DatasetCreated, DatasetSummary } from "../../lib/api";
 
 export interface Reference {
   site: Site; machines: Machine[]; products: Product[]; routings: Routing[]; orders: Order[];
@@ -25,7 +26,21 @@ export interface Modification { opId: string; machineId?: string; startHour?: nu
 /** Where demo state lives and what happened when it was loaded (mock source only). */
 export interface PersistenceInfo { persistent: boolean; status: LoadStatus; detail?: string; savedAt?: string; lastError?: string }
 
+/** The user's own factory data (API only). The selected data set is what every page shows and every mission uses. */
+export interface FactoryDataService {
+  activeId(): string;
+  select(id: string): void;
+  list(): Promise<DatasetSummary[]>;
+  raw(id: string): Promise<Dataset>;
+  save(d: Dataset, by: string): Promise<DatasetCreated>;
+  importFile(f: File, by: string): Promise<DatasetCreated>;
+  workbookUrl(id: string): string;
+}
+
 export interface DataService {
+  readonly factoryData?: FactoryDataService;
+  /** What every agent did for the mission of a saved plan, with its tool calls (API only). */
+  agentRuns?(planId: string): Promise<PipelineStage[]>;
   readonly source: "mock" | "api";
   /** Browser persistence status; an API adapter returns null (server is the source of truth). */
   persistence(): PersistenceInfo | null;

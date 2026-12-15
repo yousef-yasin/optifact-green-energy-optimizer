@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, ClipboardCheck, Cpu, FileText, LayoutDashboard, Menu, Settings2, Sparkles, X } from "lucide-react";
+import { BarChart3, ClipboardCheck, Cpu, Database, FileText, LayoutDashboard, Menu, Settings2, Sparkles, X } from "lucide-react";
 import { data, type Reference, type Telemetry } from "../data/service";
 import { BAND_LABEL, fmt } from "../lib/format";
 import { useAsync } from "../lib/hooks";
@@ -17,6 +17,7 @@ export const notifyPlansChanged = () => window.dispatchEvent(new Event(PLANS_CHA
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+  { to: "/data", label: "Factory data", icon: Database },
   { to: "/optimization", label: "Optimization", icon: Sparkles },
   { to: "/assets", label: "Assets", icon: Cpu },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
@@ -104,6 +105,12 @@ export default function Shell() {
   const loc = useLocation();
   const reference = useAsync(() => data.reference());
   const plant = reference.data ?? (reference.error ? null : undefined);
+  const reloadData = reference.reload;
+  useEffect(() => { // another data set may have been selected
+    window.addEventListener(PLANS_CHANGED, reloadData);
+    return () => window.removeEventListener(PLANS_CHANGED, reloadData);
+  }, [reloadData]);
+  const userData = plant?.site.synthetic === false;
   // the shell outlives page changes, so give a failed load another chance on navigation
   const { error: plantError, reload: reloadPlant } = reference;
   useEffect(() => { if (plantError) reloadPlant(); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,7 +196,7 @@ export default function Shell() {
           </div>
           <div className="flex items-center gap-2">
             <LanguageSwitcher className="hidden sm:inline-flex lg:hidden" />
-            <span className="hidden rounded-full border border-dashed border-amber/40 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-amber sm:inline" title={t("All figures come from a fictional plant model")}>{t("Synthetic data")}</span>
+            <span className="hidden rounded-full border border-dashed border-amber/40 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-amber sm:inline" title={t(userData ? "Inputs were provided by a user; results are simulations" : "All figures come from a fictional plant model")}>{t(userData ? "User data · simulated" : "Synthetic data")}</span>
             <PlantClock plant={plant} />
           </div>
         </header>
@@ -197,13 +204,13 @@ export default function Shell() {
           <Outlet />
         </main>
         <footer className="no-print border-t border-line px-6 pb-24 pt-4 text-center text-[11px] text-faint lg:pb-4">
-          {t("All figures are generated from a synthetic plant model and are simulations — not measured savings. Tariff is illustrative.")}
+          {t(userData ? "Results are calculated from user-provided data and are simulations — not measured savings." : "All figures are generated from a synthetic plant model and are simulations — not measured savings. Tariff is illustrative.")}
         </footer>
       </div>
 
       {/* mobile bottom bar */}
       <nav className="fixed inset-x-0 bottom-0 z-40 bg-base/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] flex justify-around border-t border-line px-1 py-1.5 lg:hidden" aria-label={t("Quick navigation")}>
-        {NAV.filter((n) => n.to !== "/settings" && n.to !== "/reports").map(({ to, label, icon: Icon, end, badge }) => (
+        {NAV.filter((n) => !["/settings", "/reports", "/data"].includes(n.to)).map(({ to, label, icon: Icon, end, badge }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => cx("relative flex flex-1 flex-col items-center gap-0.5 rounded-md py-1 text-[10px]", isActive ? "text-lime" : "text-muted")}>
             <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />{t(label)}
             {badge && pending > 0 && <span className="absolute end-[22%] top-0 h-1.5 w-1.5 rounded-full bg-amber" />}

@@ -44,6 +44,8 @@ export interface Kpis {
   wasteKg: number; scrapKg: number; purgeKg: number; changeovers: number; ordersOnTime: number; ordersTotal: number;
   makespanH: number; intensityKwhPerKg: number; goodOutputKg: number;
   machineKwh: Record<string, number>; machineUtilPct: Record<string, number>;
+  /** Present only when a documented grid factor was available. */
+  co2eKg?: number | null;
 }
 export interface HourPoint { hour: number; band: Band; price: number; kw: number; byMachine: Record<string, number> }
 

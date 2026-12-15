@@ -3,6 +3,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "country_code": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Country Code"
+    },
     "currency": {
       "default": "JOD",
       "title": "Currency",
@@ -62,9 +75,37 @@
       "title": "Is Synthetic",
       "type": "boolean"
     },
+    "latitude": {
+      "anyOf": [
+        {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latitude"
+    },
     "location_label": {
       "title": "Location Label",
       "type": "string"
+    },
+    "longitude": {
+      "anyOf": [
+        {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Longitude"
     },
     "name": {
       "title": "Name",
@@ -107,7 +148,10 @@
     "transfer_lag_minutes",
     "grid_emission_factor_kg_per_kwh",
     "emission_factor_source",
-    "tariff_notice"
+    "tariff_notice",
+    "country_code",
+    "latitude",
+    "longitude"
   ],
   "title": "FactoryInfo",
   "type": "object",

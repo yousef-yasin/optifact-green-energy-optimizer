@@ -8,7 +8,16 @@
  */
 
 export type StageState = "pending" | "running" | "completed" | "warning" | "blocked" | "failed" | "skipped" | "not_run";
-export interface PipelineStage { name: string; role: string; state: StageState; summary?: string | null }
+/** One recorded tool call. `service` names the outside service that answered; null for the agent's own calculations. */
+export interface ToolCall { tool: string; ok: boolean; ms: number; input: unknown; output: unknown; error: string | null; service: string | null }
+export interface PipelineStage { name: string; role: string; state: StageState; summary?: string | null; ms?: number | null; calls?: ToolCall[] }
+
+const SERVICES: Record<string, string> = { fetch_grid_carbon_intensity: "Our World in Data", fetch_site_weather: "Open-Meteo" };
+/** The language-model call counts as external only when the model really answered, not when the agent fell back to its own text. */
+export function serviceOf(tool: string, result: unknown): string | null {
+  if (tool === "llm_phrase_with_numeric_grounding") return (result as { source?: unknown } | null)?.source === "llm" ? "Ollama" : null;
+  return SERVICES[tool] ?? null;
+}
 
 /** Terminal mission outcomes without an approvable plan. UNKNOWN = ended without a plan for an unrecognised reason. */
 export type MissionOutcome = "NO_SOLUTION" | "INFEASIBLE" | "BLOCKED" | "FAILED" | "UNKNOWN";
@@ -37,7 +46,8 @@ const STATE: Record<string, StageState> = {
 
 interface TraceLike {
   pipeline: string[];
-  runs: { agent: string; role?: string; status: string; summary?: string | null; error?: string | null; tool_calls?: { tool: string; result?: unknown }[] }[];
+  runs: { agent: string; role?: string; status: string; summary?: string | null; error?: string | null; duration_ms?: number | null;
+    tool_calls?: { tool: string; result?: unknown; arguments?: unknown; status?: string; duration_ms?: number; error?: string | null }[] }[];
 }
 
 /**
@@ -53,7 +63,8 @@ export function stagesFromTrace(t: TraceLike, roles: Record<string, string> = {}
       const state: StageState = !live || i < reached ? "not_run" : name === live.currentAgent ? "running" : "pending";
       return { name, role: roles[name] ?? "", state };
     }
-    return { name, role: r.role || roles[name] || "", state: STATE[r.status] ?? "failed", summary: r.error ?? r.summary ?? null };
+    return { name, role: r.role || roles[name] || "", state: STATE[r.status] ?? "failed", summary: r.error ?? r.summary ?? null, ms: r.duration_ms ?? null,
+      calls: (r.tool_calls ?? []).map((c) => ({ tool: c.tool, ok: c.status !== "ERROR", ms: c.duration_ms ?? 0, input: c.arguments ?? null, output: c.result ?? null, error: c.error ?? null, service: serviceOf(c.tool, c.result) })) };
   });
 }
 

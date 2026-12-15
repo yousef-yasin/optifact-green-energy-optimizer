@@ -5,8 +5,11 @@ are accepted after numeric grounding; changed prose falls back to the briefing.
 """
 from __future__ import annotations
 
+import ctypes
+import os
 import re
 import json
+import sys
 from typing import Any
 
 import httpx
@@ -30,6 +33,29 @@ def llm_status() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         return {"mode": settings.llm_mode, "available": False, "model": settings.ollama_model,
                 "detail": f"Ollama not reachable ({type(exc).__name__}); deterministic fallback in use"}
+
+
+def free_ram_gb() -> float | None:
+    """Physical memory available now; None when this system does not report it."""
+    if sys.platform == "win32":
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (n, ctypes.c_ulonglong) for n in ("total", "available", "page_total", "page_free", "virt", "virt_free", "ext")]
+        st = Status()
+        st.length = ctypes.sizeof(Status)
+        return st.available / 2**30 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)) else None
+    try:
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30
+    except (AttributeError, ValueError, OSError):
+        return None
+
+
+def _model_loaded() -> bool:
+    try:
+        return any(m.get("name") == settings.ollama_model
+                   for m in httpx.get(f"{settings.ollama_url}/api/ps", timeout=2.0).json().get("models", []))
+    except (httpx.HTTPError, ValueError):
+        return False
 
 
 def _numbers(text: str) -> list[float]:
@@ -74,6 +100,11 @@ def phrase_with_llm(facts: dict[str, Any], deterministic_text: str) -> dict[str,
     status = llm_status()
     if not status["available"]:
         return {"text": deterministic_text, "source": "deterministic", "model": None, "detail": status["detail"]}
+    free = free_ram_gb()
+    if free is not None and free < settings.ollama_min_free_ram_gb and not _model_loaded():
+        return {"text": deterministic_text, "source": "deterministic", "model": None,
+                "detail": f"LLM skipped: {free:.1f} GB of memory free, {settings.ollama_min_free_ram_gb:g} GB needed to load "
+                          f"{settings.ollama_model}; deterministic fallback"}
     sentences = re.split(r"(?<=[.!?])\s+", deterministic_text.strip())
     selection_schema = {"type": "object", "properties": {
         "highlight_sentence_ids": {"type": "array", "minItems": 1, "maxItems": 3,

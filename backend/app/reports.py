@@ -34,6 +34,10 @@ def _text(value: Any) -> str:
     return escape(str(value or "")).replace("\n", "<br/>")
 
 
+def _data_label(info: dict[str, Any]) -> str:
+    return "Synthetic data notice" if info.get("is_synthetic", True) else "User-provided data, simulated results"
+
+
 def report_bundle(data: dict[str, Any]) -> dict[str, Any]:
     """`data` is produced by the API: mission, dataset info, plan, baseline, decisions, audit."""
     return data
@@ -57,6 +61,15 @@ def _kpi_rows(plan: dict[str, Any], base: dict[str, Any] | None) -> list[list[st
             pct = f"{(p - b) / b * 100:+.1f}%" if b else "-"
             rows.append([label, f"{b:,.2f}", f"{p:,.2f}", f"{p - b:+,.2f} ({pct})"])
     return rows
+
+
+def _co2e(k: dict[str, Any], base: dict[str, Any] | None) -> str:
+    c = k.get("co2e")
+    if not c:
+        return f"{k['co2e_status']}."
+    before = ((base or {}).get("kpis") or {}).get("co2e")
+    return (f"{c['kg']:,.1f} kg" + (f" (baseline {before['kg']:,.1f} kg)" if before else "")
+            + f", estimated with {c['factor_kg_per_kwh']} kg/kWh. Source: {c['source']}.")
 
 
 def _chart(plan: dict[str, Any], base: dict[str, Any] | None) -> io.BytesIO:
@@ -115,7 +128,7 @@ def build_pdf(d: dict[str, Any]) -> bytes:
                                f"(v{plan['version']}, {plan['kind']}, status <b>{plan['status']}</b>) | "
                                f"generated {datetime.now().strftime('%Y-%m-%d %H:%M')}", small),
                      Spacer(1, 4),
-                     Paragraph(f"<b>SYNTHETIC DATA NOTICE.</b> {_text(info['data_notice'])} "
+                     Paragraph(f"<b>{_data_label(info).upper()}.</b> {_text(info['data_notice'])} "
                                f"{_text(info.get('tariff_notice'))}", warn), Spacer(1, 4)]
     s = plan.get("solver") or {}
     el.append(Paragraph("1. Decision summary", h2))
@@ -131,7 +144,7 @@ def build_pdf(d: dict[str, Any]) -> bytes:
     el.append(table(_kpi_rows(plan, base), [70 * mm, 32 * mm, 32 * mm, 44 * mm]))
     k = plan["kpis"]
     el.append(Spacer(1, 3))
-    el.append(Paragraph(f"CO2e: {k['co2e_status']}.", small))
+    el.append(Paragraph(f"CO2e: {_text(_co2e(k, base))}", small))
     el.append(Paragraph("3. Hourly electricity profile", h2))
     el.append(Image(_chart(plan, base), width=178 * mm, height=59 * mm))
     el.append(Paragraph("4. Independent validation", h2))
@@ -168,7 +181,7 @@ def build_pdf(d: dict[str, Any]) -> bytes:
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(colors.HexColor("#6B746F"))
-        canvas.drawString(16 * mm, 8 * mm, "OPTIFACT - The Green Industrial Decision Engine | synthetic demonstration data")
+        canvas.drawString(16 * mm, 8 * mm, f"OPTIFACT - The Green Industrial Decision Engine | {_data_label(info)}")
         canvas.drawRightString(194 * mm, 8 * mm, f"page {_doc.page}")
         canvas.restoreState()
 
@@ -205,7 +218,7 @@ def build_xlsx(d: dict[str, Any]) -> bytes:
                       ["Solver", s.get("engine")], ["Solver status", s.get("status")],
                       ["Objective", s.get("objective_value")], ["Best bound", s.get("best_bound")],
                       ["Gap %", s.get("gap_pct")], ["Runtime s", s.get("wall_time_s")],
-                      ["Validation", plan["validation"].get("summary")], ["CO2e", plan["kpis"]["co2e_status"]],
+                      ["Validation", plan["validation"].get("summary")], ["CO2e", _co2e(plan["kpis"], base)],
                       ["DATA NOTICE", info["data_notice"]], ["TARIFF NOTICE", info.get("tariff_notice")],
                       ["Explanation", (plan.get("explanation") or {}).get("text", "")]], first=True)
     rows = [["Indicator", "Baseline", "Plan", "Delta", "Delta %"]]
@@ -256,7 +269,8 @@ def build_csv(d: dict[str, Any]) -> bytes:
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["# OPTIFACT schedule export | plan", plan["id"], "status", plan["status"],
-                "| SYNTHETIC DATA - simulated results"])
+                "| SYNTHETIC DATA - simulated results" if info.get("is_synthetic", True)
+                else "| USER-PROVIDED DATA - simulated results"])
     w.writerow(["op_id", "order_id", "stage", "machine_id", "product_id", "quantity", "start", "end",
                 "duration_h", "kwh", "scrap_kg", "due"])
     for o in sorted(plan["schedule"]["operations"], key=lambda r: (r["start"], r["machine_id"])):

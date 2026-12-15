@@ -1,12 +1,13 @@
 """Verify the complete OPTIFACT lifecycle on a throw-away database, with the real agents, solver and API.
 
 Starts its own server on a new SQLite file, then: load data -> mission -> eight agents -> CP-SAT -> independent
-validation -> explanation -> approval gate -> approve -> execute -> audit -> exports, and an infeasible mission.
+validation -> explanation -> approval gate -> approve -> execute -> audit -> exports, an infeasible mission, and a
+changed and an invalid factory workbook. With --external the two public web services must really answer.
 Each agent's recorded output is compared with figures recomputed here from the dataset and the plan; the first
 mismatch stops the run. It never opens backend/optifact.db. All plant data is synthetic and the release is simulated.
 
 Usage:  backend\\.venv\\Scripts\\python.exe scripts\\verify_e2e.py [--time-limit 30] [--workers 4]
-                                                                 [--llm off|auto] [--require-llm] [--out DIR]
+                                                                 [--llm off|auto] [--require-llm] [--external] [--out DIR]
 """
 from __future__ import annotations
 
@@ -42,11 +43,12 @@ def close(a: float, b: float, tol: float = 0.05) -> bool:
     return abs(a - b) <= tol
 
 
-def start_server(db: Path, llm: str, log: Path) -> tuple[subprocess.Popen, httpx.Client]:
+def start_server(db: Path, llm: str, log: Path, external: bool = False) -> tuple[subprocess.Popen, httpx.Client]:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {**os.environ, "OPTIFACT_DATABASE_URL": f"sqlite:///{db.as_posix()}", "OPTIFACT_LLM_MODE": llm}
+    env = {**os.environ, "OPTIFACT_DATABASE_URL": f"sqlite:///{db.as_posix()}", "OPTIFACT_LLM_MODE": llm,
+           "OPTIFACT_EXTERNAL_TOOLS": "auto" if external else "off"}
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
                             cwd=ROOT / "backend", env=env, stdout=log.open("wb"), stderr=subprocess.STDOUT)
     client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=120)
@@ -134,6 +136,50 @@ def verify_agents(ds: dict, trace: dict, plan: dict, base: dict) -> None:
           "recomputed: no job runs during maintenance or unstaffed hours")
 
 
+def verify_external(trace: dict, plan: dict, base: dict) -> None:
+    calls = {t["tool"]: t for r in trace["runs"] for t in r["tool_calls"]}
+    for tool, host in (("fetch_site_weather", "open-meteo.com"), ("fetch_grid_carbon_intensity", "ourworldindata.org")):
+        t = calls.get(tool)
+        check(t and t["status"] == "OK" and t["result"]["http_status"] == 200 and host in t["result"]["request_url"],
+              f"external tool {tool}: {host} answered, {t and t['result']['bytes']} bytes, sha256 {t and t['result']['sha256'][:12]}...")
+    factor = calls["fetch_grid_carbon_intensity"]["result"]["factor_kg_per_kwh"]
+    for name, p in (("baseline", base), ("optimized", plan)):
+        k = p["kpis"]
+        check(k["co2e"] and close(k["co2e"]["kg"], k["total_kwh"] * factor), f"recomputed {name} CO2e {k['total_kwh'] * factor:,.1f} kg uses the fetched factor {factor}")
+    check("Open-Meteo" in plan["explanation"]["text"], "the briefing relates the plan to the fetched weather")
+
+
+def verify_new_data(c: httpx.Client, demo: dict, first: dict, a: argparse.Namespace) -> None:
+    from openpyxl import load_workbook
+
+    def send(change) -> httpx.Response:  # noqa: ANN001
+        wb = load_workbook(io.BytesIO(c.get("/api/datasets/demo-plastics-plant/workbook.xlsx").content))
+        change(wb)
+        buf = io.BytesIO()
+        wb.save(buf)
+        return c.post("/api/datasets/import", files={"file": ("factory.xlsx", buf.getvalue())}, data={"created_by": "e2e judge"})
+
+    before = get(c, "/api/datasets")
+    bad = send(lambda wb: (wb["orders"].__setitem__("D2", -10), wb["orders"].__setitem__("B3", "NO-SUCH-PRODUCT")))
+    check(bad.status_code == 422 and "SO-101" in bad.json()["detail"], f"a negative quantity is refused: {bad.json()['detail']}")
+    bad = send(lambda wb: wb["orders"].__setitem__("B3", "NO-SUCH-PRODUCT"))
+    check(bad.status_code == 422 and "NO-SUCH-PRODUCT" in bad.json()["detail"], f"an unknown product is refused: {bad.json()['detail']}")
+    check(get(c, "/api/datasets") == before, "nothing was stored for the refused workbooks")
+    half = demo["orders"][0]["quantity_units"] // 2
+    r = send(lambda wb: wb["orders"].__setitem__("D2", half))
+    check(r.status_code == 201, "a workbook with a halved first order is accepted as a new data set")
+    ds_id = r.json()["dataset"]["id"]
+    check(get(c, "/api/datasets/demo-plastics-plant") == demo, "the demo plant is unchanged")
+    m = c.post("/api/missions", json={"name": "Changed input", "dataset_id": ds_id, "time_limit_s": a.time_limit, "workers": a.workers}).json()
+    trace, d = follow(c, m["id"])
+    check(d["status"] == "AWAITING_APPROVAL", "the mission on the changed data is awaiting approval")
+    p = get(c, f"/api/plans/{d['active_plan_id']}")
+    verify_agents(get(c, f"/api/datasets/{ds_id}"), trace, p["plan"], p["baseline"])
+    k1, k2 = first["kpis"], p["plan"]["kpis"]
+    check(k2["total_kwh"] < k1["total_kwh"] and k2["units_finished"] == k1["units_finished"] - (demo["orders"][0]["quantity_units"] - half),
+          f"the changed input changes the result: {k1['total_kwh']:,.1f} -> {k2['total_kwh']:,.1f} kWh, {k1['units_finished']:,} -> {k2['units_finished']:,} units")
+
+
 def verify_exports(c: httpx.Client, plan: dict, out: Path) -> None:
     from openpyxl import load_workbook
     from pypdf import PdfReader
@@ -159,13 +205,14 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--llm", choices=("off", "auto"), default="off")
     ap.add_argument("--require-llm", action="store_true", help="fail unless a real model wrote the highlights")
+    ap.add_argument("--external", action="store_true", help="also require real answers from Our World in Data and Open-Meteo")
     ap.add_argument("--out", type=Path, help="directory for the database, log, reports and evidence (default: a new temp directory)")
     a = ap.parse_args()
     out = (a.out or Path(tempfile.mkdtemp(prefix="optifact-e2e-"))).resolve()
     out.mkdir(parents=True, exist_ok=True)
     db = out / f"e2e-{time.strftime('%Y%m%d-%H%M%S')}.db"
     check(db.parent != ROOT / "backend" and not db.exists(), f"uses a new database: {db}")
-    proc, c = start_server(db, "auto" if a.require_llm else a.llm, out / "server.log")
+    proc, c = start_server(db, "auto" if a.require_llm else a.llm, out / "server.log", a.external)
     try:
         with sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True) as con:
             check(con.execute("select count(*) from datasets").fetchone()[0] == 1, "the server created and seeded that database")
@@ -179,6 +226,8 @@ def main() -> None:
         d = get(c, f"/api/plans/{pid}")
         plan, base = d["plan"], d["baseline"]
         verify_agents(ds, trace, plan, base)
+        if a.external:
+            verify_external(trace, plan, base)
         if a.require_llm:
             check(plan["explanation"]["source"] == "llm", f"the explanation used a real model call ({plan['explanation']['llm_detail']})")
 
@@ -220,6 +269,9 @@ def main() -> None:
         t2, d2 = follow(c, m2["id"])
         check(d2["status"] in ("INFEASIBLE", "NO_SOLUTION") and d2["error"], f"mission ends {d2['status']}, with the reason: {(d2['error'] or '')[:160]}")
         check(all(p["status"] != "PENDING_APPROVAL" for p in d2["plans"]) and "Independent Validation Agent" not in [r["agent"] for r in t2["runs"]], "no plan is offered for approval and no validation is claimed")
+
+        print("\n[5] New factory data: invalid, then changed")
+        verify_new_data(c, ds, plan, a)
 
         rows = plan["explanation"]["comparison"]["rows"]
         print("\nBaseline -> optimized (simulated, synthetic data)")

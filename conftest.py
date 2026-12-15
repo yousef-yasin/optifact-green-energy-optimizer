@@ -8,3 +8,4 @@ from pathlib import Path
 
 os.environ["OPTIFACT_DATABASE_URL"] = f"sqlite:///{(Path(tempfile.mkdtemp(prefix='optifact_test_')) / 'test.db').as_posix()}"
 os.environ["OPTIFACT_LLM_MODE"] = "off"
+os.environ["OPTIFACT_EXTERNAL_TOOLS"] = "off"  # tests never use the network

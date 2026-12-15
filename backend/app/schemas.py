@@ -75,7 +75,7 @@ Stage = Literal["FORMING", "FINISHING"]
 TariffBand = Literal["PEAK", "SHOULDER", "OFF_PEAK"]
 ExplanationSource = Literal["deterministic", "llm"]
 AuditEvent = Literal[
-    "DATASET_LOADED", "MISSION_CREATED", "MISSION_REVIEW_CONFIRMED", "MISSION_STARTED", "MISSION_FINISHED", "PLAN_CREATED",
+    "DATASET_LOADED", "DATASET_IMPORTED", "MISSION_CREATED", "MISSION_REVIEW_CONFIRMED", "MISSION_STARTED", "MISSION_FINISHED", "PLAN_CREATED",
     "APPROVAL_REQUESTED", "DECISION_REFUSED", "PLAN_APPROVED", "PLAN_REJECTED", "PLAN_MODIFIED",
     "EXECUTION_BLOCKED", "PLAN_EXECUTED", "REPORT_GENERATED",
 ]
@@ -162,6 +162,12 @@ class ExecuteIn(BaseModel):
     actor: str = Field(min_length=1, max_length=100)
 
 
+class DatasetIn(BaseModel):
+    """Body of POST /api/datasets: the tables of a factory, in the shape GET /api/datasets/{id} returns (without `derived`)."""
+    dataset: JsonObject
+    created_by: str = Field(default="planner", min_length=1, max_length=100)
+
+
 # ============================================================================ system
 class LlmStatusBasic(Strict):
     """LLM availability when Ollama was not probed (mode 'off') or was unreachable."""
@@ -201,6 +207,11 @@ class DatasetSummary(Strict):
     name: str
     is_synthetic: bool
     source: str
+
+
+class DatasetCreated(Strict):
+    dataset: DatasetSummary
+    warnings: list[str] = D("Problems that do not prevent planning, e.g. an order window that is too short.")
 
 
 class TariffHour(Strict):

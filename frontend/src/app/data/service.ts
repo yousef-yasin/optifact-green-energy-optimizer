@@ -1,18 +1,20 @@
 /**
  * DataService — the single seam between the UI and its data.
  *
- * Every page talks only to `data` (below) through this interface. Today it is
- * backed by `mockService` (synthetic data + client-side demo scheduler). To
- * connect the real FastAPI backend later, implement `DataService` with the
- * typed client in `src/lib/api.ts` (see the endpoint map next to each method)
- * and select it with VITE_DATA_SOURCE=api. No component changes are needed.
+ * Every page talks only to `data` (below) through this interface. It is backed
+ * by `mockService` (synthetic data + client-side demo scheduler) by default, or
+ * by `apiService` (real HTTP to the FastAPI backend via src/lib/api.ts) when
+ * built with `npm run build` / served with `npm run dev:api` (VITE_DATA_SOURCE=api).
  */
 import type {
   AgentStep, AuditEvent, DecisionAction, Downtime, Machine, Material, Order, Plan, PlanSummary, Product,
   ReportMeta, Routing, ScenarioConfig, Site, TariffPeriod,
 } from "./types";
 import { getMockService } from "./mock/mockService";
+import { createApiService } from "./api/apiService";
 import type { LoadStatus } from "./storage";
+import type { PipelineStage } from "./pipeline";
+import type { Dataset, DatasetCreated, DatasetSummary } from "../../lib/api";
 
 export interface Reference {
   site: Site; machines: Machine[]; products: Product[]; routings: Routing[]; orders: Order[];
@@ -24,7 +26,21 @@ export interface Modification { opId: string; machineId?: string; startHour?: nu
 /** Where demo state lives and what happened when it was loaded (mock source only). */
 export interface PersistenceInfo { persistent: boolean; status: LoadStatus; detail?: string; savedAt?: string; lastError?: string }
 
+/** The user's own factory data (API only). The selected data set is what every page shows and every mission uses. */
+export interface FactoryDataService {
+  activeId(): string;
+  select(id: string): void;
+  list(): Promise<DatasetSummary[]>;
+  raw(id: string): Promise<Dataset>;
+  save(d: Dataset, by: string): Promise<DatasetCreated>;
+  importFile(f: File, by: string): Promise<DatasetCreated>;
+  workbookUrl(id: string): string;
+}
+
 export interface DataService {
+  readonly factoryData?: FactoryDataService;
+  /** What every agent did for the mission of a saved plan, with its tool calls (API only). */
+  agentRuns?(planId: string): Promise<PipelineStage[]>;
   readonly source: "mock" | "api";
   /** Browser persistence status; an API adapter returns null (server is the source of truth). */
   persistence(): PersistenceInfo | null;
@@ -39,7 +55,11 @@ export interface DataService {
   /** Most recent executed (else approved) plan — drives Overview/Assets/Analytics. */
   activePlan(): Promise<Plan>;
   /** POST /api/missions then poll /api/missions/{id}/trace */
-  runOptimization(cfg: ScenarioConfig, createdBy: string, onStep?: (index: number) => void): Promise<Plan>;
+  /**
+   * Rejects with MissionRunError (see ./pipeline) when the mission ends without an approvable plan;
+   * `stages` carries the per-agent state (completed / blocked / failed / not run) when the source knows it.
+   */
+  runOptimization(cfg: ScenarioConfig, createdBy: string, onStep?: (index: number, stages?: PipelineStage[]) => void): Promise<Plan>;
   /** POST /api/plans/{id}/decision */
   decide(id: string, body: { action: DecisionAction; reviewer: string; comment: string; modification?: Modification }): Promise<Plan>;
   /** POST /api/plans/{id}/execute (simulated release) */
@@ -52,7 +72,13 @@ export interface DataService {
   subscribeTelemetry(cb: (t: Telemetry) => void): () => void;
 }
 
-const source = (import.meta.env.VITE_DATA_SOURCE as string | undefined) ?? "mock";
-if (source !== "mock") console.warn(`[OPTIFACT] VITE_DATA_SOURCE="${source}" has no adapter yet — using mock data.`);
+/** Resolve VITE_DATA_SOURCE: "api" → live FastAPI backend, "mock" (default) → synthetic demo. */
+export function resolveSource(raw: string | undefined): "mock" | "api" {
+  const v = (raw ?? "mock").trim().toLowerCase();
+  if (v === "api") return "api";
+  if (v !== "mock") console.warn(`[OPTIFACT] Unknown VITE_DATA_SOURCE="${raw}" — expected "api" or "mock"; using mock data.`);
+  return "mock";
+}
 
-export const data: DataService = getMockService();
+export const dataSource = resolveSource(import.meta.env.VITE_DATA_SOURCE as string | undefined);
+export const data: DataService = dataSource === "api" ? createApiService() : getMockService();

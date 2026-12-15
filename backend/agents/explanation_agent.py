@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from . import external_tools
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 from .llm import phrase_with_llm
 from .decision_evidence import decision_evidence, evidence_narrative
@@ -94,10 +95,31 @@ def narrative(solver: dict[str, Any], cmp: dict[str, Any], base: dict[str, Any],
                  + (f"; late: {', '.join(l['order_id'] for l in late)}." if late else "."))
     lines.append(f"Independent validation: {validation['summary']}.")
     if opt.get("co2e"):
+        if base.get("co2e"):
+            lines.append(f"Estimated CO2e changes from {base['co2e']['kg']} kg to {opt['co2e']['kg']} kg.")
         lines.append(f"Estimated CO2e {opt['co2e']['kg']} kg using {opt['co2e']['factor_kg_per_kwh']} kg/kWh "
                      f"({opt['co2e']['source']}).")
     else:
         lines.append("CO2e is not reported because no documented grid emission factor is configured.")
+    return " ".join(lines)
+
+
+def upstream_findings(facts: dict[str, Any], kpis: dict[str, Any]) -> str:
+    """What the earlier agents established, related to the chosen plan. Absent facts are simply not mentioned."""
+    lines = []
+    group = (facts.get("capacity") or {}).get("bottleneck")
+    if group:
+        lines.append(f"Factory analysis: the most loaded machine group is {'/'.join(group['machines'])}, needing at "
+                     f"least {group['load_pct']}% of its available hours.")
+    quality = facts.get("data_quality")
+    if quality:
+        warnings = [i["message"] for i in quality["issues"] if i["severity"] == "WARNING"]
+        lines.append(f"Data check: no critical issues, {len(warnings)} warning(s)"
+                     + (f", e.g. {warnings[0]}." if warnings else "."))
+    bound = ((facts.get("energy") or {}).get("bounds") or {}).get("process_kwh_lower_bound")
+    if bound:
+        lines.append(f"Energy analysis: process energy is {(kpis['process_kwh'] / bound - 1) * 100:.1f}% above the "
+                     f"theoretical minimum of {bound} kWh, which ignores capacity, deadlines and changeovers.")
     return " ".join(lines)
 
 
@@ -155,12 +177,26 @@ class ExplanationAgent(Agent):
                      f"{sum(x['machine_changed'] for x in moves)} changed machine. These are observed changes, "
                      "not proof of why each choice was made. The solver does not provide a causal reason for "
                      "each machine or timing choice.")
+        upstream = self.tool("relate_upstream_findings", {"facts": sorted(state.facts)},
+                             lambda: upstream_findings(state.facts, state.optimized["kpis"]), lambda t: {"text": t})
+        if upstream:
+            text += " " + upstream
         if state.problem is not None and state.optimized.get("assignment"):
             evidence = self.tool("check_decision_alternatives", {"max_candidates": 24, "budget_s": 5},
                                  lambda: decision_evidence(state.problem, state.optimized["assignment"],
                                      state.config.weights, state.baseline_eval.get("assignment") if state.baseline_eval else None))
             state.facts["decision_evidence"] = evidence
             text += " " + evidence_narrative(evidence)
+        weather = state.facts.get("weather")
+        if weather:
+            rel = self.tool("relate_plan_to_weather", {"kind": weather["kind"], "hours": weather["hours_covered"]},
+                            lambda: external_tools.plan_against_weather(weather, state.optimized["kpis"]))
+            state.facts["plan_weather"] = rel
+            text += (f" Weather ({weather['service']}, {weather['kind']}): {weather['min_temperature_c']} to "
+                     f"{weather['max_temperature_c']} °C; {rel['pct_in_sunny_hours']}% of the plan's energy falls in hours with "
+                     f"at least {weather['thresholds']['sunny_w_m2']:.0f} W/m² of sunshine, and {rel['hot_production_hours']} "
+                     f"production hours are at {weather['thresholds']['hot_c']:.0f} °C or hotter. This is information for the "
+                     "reviewer; the optimization does not use the weather.")
         facts = {"comparison": cmp, "solver": {k: v for k, v in state.solver.items() if k != "assignment"},
                  "kpis": state.optimized["kpis"] if state.optimized else None, "text_numbers": text}
         llm = self.tool("llm_phrase_with_numeric_grounding", {"enabled_by_config": True},

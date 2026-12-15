@@ -116,6 +116,9 @@ body {
 
 input[type="range"] { accent-color: var(--color-lime); }
 
+/* column headers start where their cells start (browsers centre th by default); text-end utilities still win */
+@layer base { th { text-align: start; } }
+
 /* recharts polish */
 .recharts-cartesian-grid line { stroke: #222722; stroke-dasharray: 2 4; }
 .recharts-text { fill: #959e94; font-size: 11px; font-family: var(--font-mono); }
@@ -132,3 +135,14 @@ input[type="range"] { accent-color: var(--color-lime); }
   .print-area { position: absolute; inset: 0; box-shadow: none !important; border: none !important; background: #fff !important; color: #111 !important; }
   .print-area * { color: #111 !important; border-color: #ccc !important; background: transparent !important; }
 }
+
+/* ── Arabic / RTL ─────────────────────────────────────────────────────────
+   Inter has no Arabic glyphs: name Arabic-capable fallbacks explicitly, and
+   drop tracking, which breaks the joining of Arabic letters. Mono identifiers
+   (PLN-…, IM-01, kWh) keep their font and stay LTR via the bidi algorithm. */
+html:lang(ar) body { font-family: "Inter Variable", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif; }
+html:lang(ar) :where(*):not(.font-mono) { letter-spacing: normal; }
+/* mono micro-labels (eyebrows, tags) hold Arabic words here: same treatment */
+html:lang(ar) .font-mono.uppercase { letter-spacing: normal; }
+/* digits and codes stay monospaced; Arabic words fall back to a proper Arabic face instead of a stretched monospace one */
+html:lang(ar) { --font-mono: "JetBrains Mono", "Segoe UI", "Noto Sans Arabic", Tahoma, monospace; }

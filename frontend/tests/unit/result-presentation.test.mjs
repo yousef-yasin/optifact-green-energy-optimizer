@@ -23,9 +23,10 @@ new Function("require", "module", "exports", outputFiles[0].text)(createRequire(
 const { SavedResultContent, SolverEvidence, readSavedEvidence } = component.exports;
 
 test("renders FEASIBLE, pending approval, solver details, Arabic checks, and both supplied trade-offs", () => {
-  const kpis = (hourlyDemand, makespan) => ({
-    max_demand_kw: 999,
-    hourly_profile: [{ kwh: 42 }, { kwh: hourlyDemand }],
+  // The viewer shows the backend KPI max_demand_kw (one-slot average) like every other page, not an hourly mean of its own.
+  const kpis = (maxDemand, makespan) => ({
+    max_demand_kw: maxDemand,
+    hourly_profile: [{ kwh: 42 }, { kwh: 264 }],
     makespan_hours: makespan,
   });
   // Solver numbers are fixture values because the requested plan export is unavailable here.
@@ -33,7 +34,7 @@ test("renders FEASIBLE, pending approval, solver details, Arabic checks, and bot
     plan: {
       id: "PLN-9d6c37efbe", mission_id: "MSN-c4f3e8c551", status: "PENDING_APPROVAL",
       solver: { status: "FEASIBLE", objective_value: 12000, best_bound: 11000, gap_pct: 8.333, num_branches: 240 },
-      kpis: kpis(277, 70),
+      kpis: kpis(277, 70), schedule: { operations: [{ end: 120 }, { end: 280 }] },
       validation: { summary: "12/12 checks passed", checks: Array.from({ length: 12 }, (_, index) => ({
         id: `C${index + 1}`, name: `Check ${index + 1}`, passed: true,
       })) },
@@ -45,10 +46,10 @@ test("renders FEASIBLE, pending approval, solver details, Arabic checks, and bot
   const html = renderToStaticMarkup(createElement(SavedResultContent, { evidence }));
   for (const expected of ["PENDING_APPROVAL", "12/12 checks passed", "Solver objective value", "12,000",
     "Best proven lower bound", "11,000", "Optimality gap", "8.333%", "Branches", "240",
-    "did not prove that the solution is optimal", "268 → 277 kW (+9 kW)", "61 → 70 h (+9 h)",
+    "did not prove that the solution is optimal", "Max 15-min demand", "268 → 277 kW (+9 kW)", "61 → 70 h (+9 h)",
     "Original backend text", "Original claim &lt;5.\nSecond line."]) assert.ok(html.includes(expected), expected);
   assert.equal((html.match(/lang="ar" dir="rtl"/g) ?? []).length, 3);
-  assert.doesNotMatch(html, /candidates evaluated|999 kW/i);
+  assert.doesNotMatch(html, /candidates evaluated|264 kW/i);
   assert.equal(evidence.plan.explanation.text, input.plan.explanation.text);
 });
 

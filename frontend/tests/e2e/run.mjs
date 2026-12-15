@@ -1,6 +1,6 @@
 // Browser E2E suite: drives real headless Chrome over the DevTools protocol (no extra deps)
-// against the production build served by `vite preview`.
-//   npm run build && npm run test:e2e
+// against the mock-data production build served by `vite preview`.
+//   npm run build:mock && npm run test:e2e
 // Env: CHROME_PATH (auto-detected on Windows/macOS/Linux), E2E_BASE_URL (skip preview server),
 //      E2E_OUT (screenshots/downloads dir, default: OS temp).
 import { spawn } from "node:child_process";
@@ -25,9 +25,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const children = [];
 let BASE = process.env.E2E_BASE_URL;
 if (!BASE) {
-  if (!fs.existsSync(path.join(root, "dist", "index.html"))) { console.error("dist/ missing — run `npm run build` first"); process.exit(2); }
+  if (!fs.existsSync(path.join(root, "dist-mock", "index.html"))) { console.error("dist-mock/ missing — run `npm run build:mock` first"); process.exit(2); }
   const port = 4179;
-  children.push(spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "preview", "--port", String(port), "--strictPort"], { cwd: root, stdio: "ignore" }));
+  children.push(spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "preview", "--outDir", "dist-mock", "--port", String(port), "--strictPort"], { cwd: root, stdio: "ignore" }));
   BASE = `http://localhost:${port}`;
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* starting */ } await sleep(250); }
 }
@@ -158,7 +158,9 @@ await test("Approvals: reject requires a comment, then rejects; decision survive
   await go("/approvals");
   const rid = await ev(`await $wait(()=>$text().includes('Your decision'));
     const id=new URLSearchParams(location.search).get('plan');
-    $click('main button','Reject'); await $wait(()=>document.querySelector('[role=alert]')?.textContent.includes('Explain why'));
+    if(document.querySelector('#rev').value!=='') throw new Error('reviewer is pre-filled');
+    $click('main button','Approve'); await $wait(()=>document.querySelector('[role=alert]')?.textContent.includes('Enter the reviewer name'));
+    $type('#rev','E2E Reviewer'); $click('main button','Reject'); await $wait(()=>document.querySelector('[role=alert]')?.textContent.includes('Explain why'));
     $type('#cmt','E2E: violates tooling window'); $click('main button','Reject');
     await $wait(()=>$text().includes('Decision record') && $text().includes('E2E: violates tooling window')); return id;`);
   await go(`/approvals?plan=${rid}`);
@@ -170,7 +172,7 @@ await test("Approvals: modify creates a re-validated version (invalid keeps the 
     const before=new URLSearchParams(location.search).get('plan');
     $click('main button','Modify'); await $wait(()=>document.querySelector('#op'));
     const mm=document.querySelector('#mm'); const other=[...mm.options].find(o=>o.value!==mm.value); if(!other) throw new Error('no alternative machine');
-    $type('#mm', other.value); $type('#cmt','E2E modify'); $click('main button','Create modified version');
+    $type('#mm', other.value); $type('#rev','E2E Reviewer'); $type('#cmt','E2E modify'); $click('main button','Create modified version');
     await $wait(()=>{const s=new URLSearchParams(location.search).get('plan'); return s && s!==before;});
     await $wait(()=>$text().includes('Reviewer modification'));
     return {before, after:new URLSearchParams(location.search).get('plan'), invalid:$text().includes('failed validation')};`);
@@ -180,7 +182,8 @@ await test("Approvals: approve → release; release survives reload and drives t
   await go("/approvals");
   const pid = await ev(`$seg('Pending'); await $wait(()=>$text().includes('Your decision'));
     const id=new URLSearchParams(location.search).get('plan');
-    $click('main button','Approve'); await $wait(()=>$text().includes('Release to shop floor'));
+    $type('#rev','E2E Reviewer'); $click('main button','Approve'); await $wait(()=>$text().includes('Release to shop floor'));
+    if(!$t('main button','Release to shop floor').disabled) throw new Error('release needs a name'); $type('#rel','E2E Releaser'); await $wait(()=>!$t('main button','Release to shop floor').disabled);
     $click('main button','Release to shop floor'); await $wait(()=>$text().includes('simulated dispatch'));
     $seg('Decided'); await $wait(()=>$on('Decided')); return id;`);
   await go("/");
@@ -242,7 +245,7 @@ await test("Corrupted demo store: app recovers with seed data and tells the user
 await test("Outdated settings: legacy key is migrated to the versioned envelope", async () => {
   await ev(`localStorage.removeItem('optifact.settings'); localStorage.setItem('optifact.settings.v1', JSON.stringify({workspaceName:'Legacy Line', units:'kWh', demoLatencyMs:50})); return 1;`);
   await go("/settings");
-  await ev(`await $wait(()=>document.querySelector('#ws')?.value==='Legacy Line'); const env=JSON.parse(localStorage.getItem('optifact.settings')); if(env.v!==2 || 'units' in env.data) throw new Error('not migrated'); return 1;`);
+  await ev(`await $wait(()=>document.querySelector('#ws')?.value==='Legacy Line'); const env=JSON.parse(localStorage.getItem('optifact.settings')); if(env.v!==3 || 'units' in env.data) throw new Error('not migrated'); return 1;`);
 });
 await test("Reset demo data (two-step confirm) restores the seeded scenarios", async () => {
   await go("/settings");

@@ -6,6 +6,7 @@ from typing import Any
 
 from core.domain import FactoryDataset
 
+from . import external_tools
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 
 
@@ -95,15 +96,30 @@ class EnergyIntelligenceAgent(Agent):
         bounds = self.tool("compute_energy_lower_bounds",
                            {"demand_multiplier": state.config.scenario.demand_multiplier},
                            lambda: energy_bounds(ds, state.config.scenario.demand_multiplier))
+        carbon, carbon_note = None, None
+        if external_tools.enabled() and ds.info.country_code and not ds.info.co2e_enabled:
+            try:
+                carbon = self.tool("fetch_grid_carbon_intensity", {"country_code": ds.info.country_code},
+                                   lambda: external_tools.grid_carbon_intensity(ds.info.country_code))
+                # This mission's copy only: every later agent computes CO2e with it; the stored data set is unchanged.
+                ds.info.grid_emission_factor_kg_per_kwh = carbon["factor_kg_per_kwh"]
+                ds.info.emission_factor_source = carbon["source"]
+            except external_tools.ExternalToolError as exc:
+                carbon_note = f"The grid emission factor could not be fetched: {exc}."
         emis = self.tool("check_emission_factor", {},
                          lambda: {"co2e_enabled": ds.info.co2e_enabled,
                                   "factor_kg_per_kwh": ds.info.grid_emission_factor_kg_per_kwh,
                                   "source": ds.info.emission_factor_source})
         state.facts["energy"] = {"tariff": tariff, "ranking": rank, "bounds": bounds, "emission": emis,
-                                 "off_peak": offp}
+                                 "off_peak": offp, "carbon_intensity": carbon}
         best_spread = max((r["spread_pct"] for r in rank["products"]), default=0)
         summary = (f"Highest tariff is {tariff['peak_to_offpeak_ratio']}x the lowest. Machine choice changes specific "
                    f"energy by up to {best_spread}% per product. Process-energy lower bound "
                    f"{bounds['process_kwh_lower_bound']} kWh. CO2e "
                    f"{'enabled' if emis['co2e_enabled'] else 'disabled (no documented factor)'}.")
-        return AgentOutcome(status=AgentStatus.COMPLETED, summary=summary, output=state.facts["energy"])
+        if carbon:
+            summary += f" Grid factor {carbon['factor_kg_per_kwh']} kg CO2e/kWh ({carbon['country']} {carbon['year']}) from {carbon['service']}."
+        if carbon_note:
+            summary += f" {carbon_note}"
+        return AgentOutcome(status=AgentStatus.WARNING if carbon_note else AgentStatus.COMPLETED, summary=summary,
+                            output=state.facts["energy"])

@@ -38,10 +38,14 @@ export interface ScheduledOp {
 export interface Changeover { machineId: string; from: string; to: string; start: number; end: number; purgeKg: number; kwh: number }
 
 export interface Kpis {
-  totalKwh: number; costJod: number; peakKwh: number; peakSharePct: number; maxDemandKw: number;
+  totalKwh: number; costJod: number; peakKwh: number; peakSharePct: number;
+  /** Highest average demand over one `demandWindowMin`-minute window: the scheduling slot for API plans, one hour for the mock. */
+  maxDemandKw: number; demandWindowMin: number;
   wasteKg: number; scrapKg: number; purgeKg: number; changeovers: number; ordersOnTime: number; ordersTotal: number;
   makespanH: number; intensityKwhPerKg: number; goodOutputKg: number;
   machineKwh: Record<string, number>; machineUtilPct: Record<string, number>;
+  /** Present only when a documented grid factor was available. */
+  co2eKg?: number | null;
 }
 export interface HourPoint { hour: number; band: Band; price: number; kw: number; byMachine: Record<string, number> }
 
@@ -53,7 +57,15 @@ export interface Decision { action: DecisionAction; reviewer: string; comment: s
 export interface Plan {
   id: string; version: number; createdAt: string; createdBy: string; status: PlanStatus; scenario: ScenarioConfig;
   baseline: Schedule; optimized: Schedule; validation: ValidationCheck[]; explanation: string[];
-  solver: { engine: string; status: "OPTIMAL" | "FEASIBLE"; wallTimeS: number; candidates: number; note: string };
+  /**
+   * Solver result. `objective`, `bound` and `gapPct` come straight from CP-SAT (lower objective is better; `bound` is the best proven
+   * lower bound). They are null when the source has no proven bound (mock heuristic, reviewer-modified plans). `branches` is the
+   * CP-SAT branch count (null for the mock heuristic, which does not branch). NOT_RUN = edited by a reviewer, no solver result applies.
+   */
+  solver: {
+    engine: string; status: "OPTIMAL" | "FEASIBLE" | "NOT_RUN"; wallTimeS: number; note: string;
+    branches: number | null; objective: number | null; bound: number | null; gapPct: number | null;
+  };
   decisions: Decision[]; executedAt: string | null;
 }
 export type PlanSummary = Pick<Plan, "id" | "version" | "createdAt" | "createdBy" | "status" | "scenario"> & {

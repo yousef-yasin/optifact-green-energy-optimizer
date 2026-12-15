@@ -21,6 +21,7 @@ frontend/node_modules/
 
 # --- Build outputs ---
 frontend/dist/
+frontend/dist-mock/
 *.tsbuildinfo
 
 # --- Caches ---
@@ -43,3 +44,6 @@ artifacts/demo_reports/
 .idea/
 Thumbs.db
 .DS_Store
+
+# --- Disposable demo databases (scripts/start_demo.ps1) ---
+.demo/

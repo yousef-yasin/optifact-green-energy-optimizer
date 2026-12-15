@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _tmp = Path(tempfile.mkdtemp(prefix="optifact_test_"))
 os.environ["OPTIFACT_DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
 os.environ["OPTIFACT_LLM_MODE"] = "off"
+os.environ["OPTIFACT_EXTERNAL_TOOLS"] = "off"
 sys.path.insert(0, str(ROOT / "backend"))
 
 import pytest  # noqa: E402

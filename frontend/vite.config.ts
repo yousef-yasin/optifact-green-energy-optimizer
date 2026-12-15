@@ -2,7 +2,14 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-export default defineConfig({
+// The data source is fixed by the mode, so a build can never silently fall back to mock data:
+//   npm run build       → --mode api  → dist/       (served by the FastAPI backend)
+//   npm run build:mock  → --mode mock → dist-mock/  (synthetic demo, browser tests)
+// Plain `vite` / `npm run dev` still honours VITE_DATA_SOURCE (default: mock).
+export default defineConfig(({ command, mode }) => {
+  if (mode === "api" || mode === "mock") process.env.VITE_DATA_SOURCE = mode;
+  else if (command === "build" && !process.env.VITE_DATA_SOURCE) throw new Error("Choose a data source: `npm run build` (API) or `npm run build:mock`.");
+  return {
   plugins: [react(), tailwindcss()],
   build: {
     chunkSizeWarningLimit: 500,
@@ -20,4 +27,5 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": { target: `http://127.0.0.1:${process.env.OPTIFACT_API_PORT ?? "8010"}`, changeOrigin: true } },
   },
+};
 });

@@ -2,25 +2,28 @@
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import unquote
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from agents import approval_controller
+from agents.dataset_intake import DatasetRejected, check_dataset
 from agents.llm import llm_status
 from agents.mission_contract import MissionCompatibility, ReviewedMission, mission_snapshot, validate_mission
 from agents.mission_interpreter import MissionDraft, MissionText, interpret_mission
 from agents.orchestrator import AGENT_NAMES, AGENT_ROLES, run_mission, start_mission_async
 from core.dataset_io import load_dataset
+from core.dataset_workbook import MAX_FILE_BYTES, WorkbookError, read_workbook, write_workbook
 from core.domain import FactoryDataset, MissionConfig
 from core.problem import build_problem
 
@@ -29,10 +32,11 @@ from . import schemas as sc
 from .config import ROOT, settings
 from .db import (AgentRun, AuditLog, DatasetRow, Decision, Execution, Mission, Plan, ToolCall, audit,
                  get_session, init_db, new_id, SessionLocal, utcnow)
-from .schemas import DecisionIn, ExecuteIn, MissionCreate, Modification  # noqa: F401  (request models)
+from .schemas import DatasetIn, DecisionIn, ExecuteIn, MissionCreate, Modification  # noqa: F401  (request models)
 
 DEMO_ID = "demo-plastics-plant"
 log = logging.getLogger("optifact.api")
+_mission_gate = threading.RLock()  # makes "no other mission is active" and "register this one" a single step
 
 
 def load_demo(reset: bool = False) -> None:
@@ -179,6 +183,58 @@ def get_dataset(dataset_id: str, s: Session = Depends(get_session)) -> dict[str,
     return out
 
 
+def _store_dataset(s: Session, payload: dict[str, Any], created_by: str, source: str) -> dict[str, Any]:
+    """Check user data and keep it as a NEW data set; existing data sets and their missions are never changed."""
+    dataset_id = new_id("DS")
+    try:
+        ds, warnings = check_dataset(payload, dataset_id)
+    except DatasetRejected as exc:
+        raise HTTPException(422, str(exc)) from exc
+    row = DatasetRow(id=dataset_id, name=ds.info.name[:200], is_synthetic=ds.info.is_synthetic, source=source[:300],
+                     payload=ds.model_dump(mode="json"))
+    s.add(row)
+    audit(s, created_by, "DATASET_IMPORTED", "dataset", dataset_id,
+          {"source": source, "orders": len(ds.orders), "machines": len(ds.machines), "warnings": len(warnings)})
+    s.commit()
+    return {"dataset": {"id": row.id, "name": row.name, "is_synthetic": row.is_synthetic, "source": row.source},
+            "warnings": warnings}
+
+
+@app.post("/api/datasets", status_code=201, response_model=sc.DatasetCreated, responses=E422_RULE)
+def create_dataset(body: DatasetIn, s: Session = Depends(get_session)) -> dict[str, Any]:
+    """Store factory data entered by a user. All problems are returned together, one per line."""
+    return _store_dataset(s, body.dataset, body.created_by, f"Entered by {body.created_by}")
+
+
+@app.post("/api/datasets/import", status_code=201, response_model=sc.DatasetCreated, responses=E422_RULE)
+def import_dataset(file: UploadFile = File(...), created_by: str = Form("planner", min_length=1, max_length=100),
+                   s: Session = Depends(get_session)) -> dict[str, Any]:
+    """Store factory data from an Excel workbook (see GET /api/datasets/{id}/workbook.xlsx for the format)."""
+    try:
+        payload = read_workbook(file.file.read(MAX_FILE_BYTES + 1))
+    except WorkbookError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return _store_dataset(s, payload, created_by, f"Imported from {file.filename or 'a workbook'} by {created_by}")
+
+
+@app.get("/api/datasets/{dataset_id}/workbook.xlsx", response_class=Response, responses={
+    200: {"description": "The data set as an editable Excel workbook.", "content": {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+            {"schema": {"type": "string", "format": "binary"}}}}, **E404, **E422})
+def dataset_workbook(dataset_id: str, s: Session = Depends(get_session)) -> Response:
+    return Response(content=write_workbook(_dataset(s, dataset_id)),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="optifact_factory_data.xlsx"'})
+
+
+def _for_plant(dataset_id: str | None):  # noqa: ANN202
+    """Missions of one plant: those on the data set itself and those on a reviewed-mission snapshot of it."""
+    if dataset_id is None:
+        return True
+    return Mission.dataset_id.in_(select(DatasetRow.id).where(
+        or_(DatasetRow.id == dataset_id, DatasetRow.source == f"Mission snapshot of {dataset_id}")))
+
+
 @app.post("/api/datasets/demo/reset", response_model=sc.DatasetResetResponse)
 def reset_demo() -> dict[str, str]:
     load_demo(reset=True)
@@ -186,10 +242,11 @@ def reset_demo() -> dict[str, str]:
 
 
 # ------------------------------------------------------------------ overview
-@app.get("/api/overview", response_model=sc.Overview, responses=E404)
-def overview(s: Session = Depends(get_session)) -> dict[str, Any]:
-    ds = _dataset(s, DEMO_ID)
-    missions = list(s.scalars(select(Mission).order_by(Mission.created_at.desc()).limit(10)))
+@app.get("/api/overview", response_model=sc.Overview, responses={**E404, **E422})
+def overview(s: Session = Depends(get_session), dataset_id: str | None = None) -> dict[str, Any]:
+    """The demo plant and all missions by default; with `dataset_id`, that plant and only its missions."""
+    ds = _dataset(s, dataset_id or DEMO_ID)
+    missions = list(s.scalars(select(Mission).where(_for_plant(dataset_id)).order_by(Mission.created_at.desc()).limit(10)))
     latest_plan = None
     for m in missions:
         p = _active_plan(s, m.id)
@@ -236,31 +293,36 @@ def create_reviewed_mission(body: ReviewedMission, s: Session = Depends(get_sess
         raise HTTPException(422, "; ".join(reviewed.issues))
     snapshot_id = new_id("DS")
     snapshot = mission_snapshot(body, dataset, snapshot_id)
-    s.add(DatasetRow(id=snapshot_id, name=f"{dataset.info.name} (mission snapshot)",
-                     is_synthetic=dataset.info.is_synthetic, source=f"Mission snapshot of {body.dataset_id}",
-                     payload=snapshot.model_dump(mode="json")))
-    audit(s, body.created_by, "MISSION_REVIEW_CONFIRMED", "dataset", snapshot_id,
-          {"source_dataset_id": body.dataset_id, "order_ids": body.order_ids,
-           "horizon_hours": body.horizon_hours,
-           "hard_constraints": [c.model_dump(mode="json") for c in body.hard_constraints]})
-    s.flush()
-    return create_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=snapshot_id,
-                                        created_by=body.created_by, run_async=body.run_async), s)
+    with _mission_gate:
+        s.add(DatasetRow(id=snapshot_id, name=f"{dataset.info.name} (mission snapshot)",
+                         is_synthetic=dataset.info.is_synthetic, source=f"Mission snapshot of {body.dataset_id}",
+                         payload=snapshot.model_dump(mode="json")))
+        audit(s, body.created_by, "MISSION_REVIEW_CONFIRMED", "dataset", snapshot_id,
+              {"source_dataset_id": body.dataset_id, "order_ids": body.order_ids,
+               "horizon_hours": body.horizon_hours,
+               "hard_constraints": [c.model_dump(mode="json") for c in body.hard_constraints]})
+        s.flush()
+        m = _register_mission(MissionCreate(**reviewed.config.model_dump(), dataset_id=snapshot_id,
+                                            created_by=body.created_by), s)
+    return _run_registered(m, body.run_async, s)
 
 
-@app.post("/api/missions", status_code=201, response_model=sc.Mission,
-          responses={**E404, **E409, **E422})
-def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> dict[str, Any]:
-    _dataset(s, body.dataset_id)
-    if s.scalar(select(Mission).where(Mission.status == "RUNNING")):
-        raise HTTPException(409, "another mission is already running; wait for it to finish")
-    cfg = MissionConfig.model_validate(body.model_dump(include=set(MissionConfig.model_fields)))
-    m = Mission(id=new_id("MSN"), dataset_id=body.dataset_id, name=cfg.name, config=cfg.model_dump(mode="json"),
-                created_by=body.created_by)
-    s.add(m)
-    audit(s, body.created_by, "MISSION_CREATED", "mission", m.id, cfg.model_dump(mode="json"))
-    s.commit()
-    if body.run_async:
+def _register_mission(body: MissionCreate, s: Session) -> Mission:
+    with _mission_gate:
+        # CREATED counts as active: the worker thread has not marked the mission RUNNING yet
+        if s.scalar(select(Mission).where(Mission.status.in_(["CREATED", "RUNNING"]))):
+            raise HTTPException(409, "another mission is already running; wait for it to finish")
+        cfg = MissionConfig.model_validate(body.model_dump(include=set(MissionConfig.model_fields)))
+        m = Mission(id=new_id("MSN"), dataset_id=body.dataset_id, name=cfg.name, config=cfg.model_dump(mode="json"),
+                    created_by=body.created_by)
+        s.add(m)
+        audit(s, body.created_by, "MISSION_CREATED", "mission", m.id, cfg.model_dump(mode="json"))
+        s.commit()
+        return m
+
+
+def _run_registered(m: Mission, run_async: bool, s: Session) -> dict[str, Any]:
+    if run_async:
         start_mission_async(m.id)
     else:
         run_mission(m.id)
@@ -268,9 +330,17 @@ def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> di
     return _mission_dict(m)
 
 
-@app.get("/api/missions", response_model=list[sc.Mission])
-def list_missions(s: Session = Depends(get_session)) -> list[dict[str, Any]]:
-    return [_mission_dict(m) for m in s.scalars(select(Mission).order_by(Mission.created_at.desc()))]
+@app.post("/api/missions", status_code=201, response_model=sc.Mission,
+          responses={**E404, **E409, **E422})
+def create_mission(body: MissionCreate, s: Session = Depends(get_session)) -> dict[str, Any]:
+    _dataset(s, body.dataset_id)
+    return _run_registered(_register_mission(body, s), body.run_async, s)
+
+
+@app.get("/api/missions", response_model=list[sc.Mission], responses=E422)
+def list_missions(s: Session = Depends(get_session), dataset_id: str | None = None) -> list[dict[str, Any]]:
+    return [_mission_dict(m) for m in s.scalars(select(Mission).where(_for_plant(dataset_id))
+                                                   .order_by(Mission.created_at.desc()))]
 
 
 @app.get("/api/missions/{mission_id}", response_model=sc.MissionDetail, responses={**E404, **E422})
@@ -403,7 +473,7 @@ def report(plan_id: str, fmt: Literal["pdf", "xlsx", "csv"], s: Session = Depend
 def technical_pdf() -> FileResponse:
     path = Path(settings.artifacts_dir) / "OPTIFACT_Technical_Description.pdf"
     if not path.exists():
-        raise HTTPException(404, "run scripts/build_technical_pdf.py first")
+        raise HTTPException(404, "the technical description PDF is not part of this installation")
     return FileResponse(path, media_type="application/pdf", filename=path.name)
 
 

@@ -2,7 +2,9 @@
 
 The mission orchestrator runs Factory Intelligence, Data Quality, Energy
 Intelligence, Production Planning, Optimization, Validation, Decision
-Explanation, and the Human Approval Controller in that order. Agent runs and
+Explanation, and the Human Approval Controller in that order. See the README's
+"How the eight agents work" table for inputs, outputs and which ones use a model.
+Agent runs and
 tool calls are stored in the database. Critical data quality issues block the
 solver. A solver result is independently validated before a plan is offered
 for human approval; modified plans are validated again.
@@ -44,7 +46,8 @@ impossible. The report explicitly marks incomplete searches.
 
 Run focused tests from the repository root with
 `backend\.venv\Scripts\python.exe -m pytest backend\agents\tests -q`.
-Run the complete suite with `backend\.venv\Scripts\python.exe -m pytest`.
+Run the complete suite with `backend\.venv\Scripts\python.exe -m pytest`; it includes
+these tests. The root `conftest.py` binds every run to a throw-away database.
 
 `POST /api/missions/interpret` creates a conservative draft and clarification
 questions; keyword matching identifies mentioned topics and explicit language
@@ -107,10 +110,13 @@ stored separately. On restart, interrupted missions and running agent records
 are marked failed and audited rather than replayed. Tools can opt in to bounded
 retries for explicitly specified transient exception types; each attempt is
 traced, and callers must ensure the tool is idempotent. Side-effecting tools
-are never retried automatically. Ollama retries transient network errors once;
+are never retried automatically. Once a mission has an approved or released plan,
+its leftover drafts can no longer be reopened, and a mission is released at most
+once. Only one mission may be waiting or running. Ollama retries transient network errors once;
 the solver and Ollama have their own time limits. The seven pre-approval
 agents run in separate processes, with a configurable hard limit
-`OPTIFACT_AGENT_TIMEOUT_S` (default 300 seconds). On timeout the worker is
+`OPTIFACT_AGENT_TIMEOUT_S` (default 300 seconds; the Optimization Agent always gets
+its solver time limit plus time to build and diagnose). On timeout the worker is
 terminated, its trace is closed as failed, and the mission is not advanced.
 For SQLite this requires a file-backed database; relative paths are resolved
 against the parent process before the worker starts. In-memory SQLite cannot

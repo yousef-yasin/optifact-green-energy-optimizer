@@ -106,7 +106,7 @@ def run_mission(mission_id: str) -> str:
                 outcome = cls(mission_id, seq).execute(state)
             else:
                 try:
-                    outcome, state = run_agent(cls.name, mission_id, seq, state, settings.agent_timeout_s)
+                    outcome, state = run_agent(cls.name, mission_id, seq, state, _agent_timeout(cls, cfg))
                 except (TimeoutError, RuntimeError) as exc:
                     _close_interrupted_agent(mission_id, seq, cls.name, str(exc))
                     _finish(mission_id, "FAILED", str(exc))
@@ -147,6 +147,13 @@ def _set_error(state: MissionState, final: str) -> str:
     if final in ("INFEASIBLE", "NO_SOLUTION"):
         return state.facts.get("explanation", {}).get("text") or f"solver status {state.solver['status']}"
     return "optimized plan failed independent validation"
+
+
+def _agent_timeout(cls: type[Agent], cfg: MissionConfig) -> float:
+    """The solver may use its whole configured time limit (plus diagnosis and model building) before it counts as hung."""
+    if cls is OptimizationAgent:
+        return max(settings.agent_timeout_s, cfg.time_limit_s + min(30.0, cfg.time_limit_s) + 60.0)
+    return settings.agent_timeout_s
 
 
 def start_mission_async(mission_id: str) -> threading.Thread:

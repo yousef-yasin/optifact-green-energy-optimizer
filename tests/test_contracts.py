@@ -32,7 +32,7 @@ from app.db import SessionLocal
 from optimization.cpsat_solver import STATUS as SOLVER_STATUS
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUEST_ONLY = {sc.MissionCreate, sc.DecisionIn, sc.ExecuteIn, sc.Modification}  # responses use StoredModification
+REQUEST_ONLY = {sc.MissionCreate, sc.DecisionIn, sc.ExecuteIn, sc.Modification, sc.DatasetIn}  # responses use StoredModification
 SEEN: dict[type, list[BaseModel]] = {}  # response model class -> live instances validated in this module
 
 
@@ -156,6 +156,7 @@ def test_existing_endpoints_preserved():
         ("POST", "/api/plans/{plan_id}/decision"), ("POST", "/api/plans/{plan_id}/execute"),
         ("GET", "/api/executions"), ("GET", "/api/audit"), ("GET", "/api/plans/{plan_id}/report.{fmt}"),
         ("GET", "/api/docs/technical-description.pdf"),
+        ("POST", "/api/datasets"), ("POST", "/api/datasets/import"), ("GET", "/api/datasets/{dataset_id}/workbook.xlsx"),
     }
     assert paths == expected
 
@@ -394,7 +395,7 @@ def test_llm_status_probed_model(monkeypatch):
     class _Resp:
         def raise_for_status(self) -> None: ...
         def json(self) -> dict:
-            return {"models": [{"name": "qwen3:4b"}, {"name": "llama3:8b"}]}
+            return {"models": [{"name": llm.settings.ollama_model}, {"name": "llama3:8b"}]}
 
     monkeypatch.setattr(llm.settings, "llm_mode", "auto")
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _Resp())
@@ -412,6 +413,15 @@ def _response_models() -> set[type]:
     return {c for c in vars(sc).values()
             if isinstance(c, type) and issubclass(c, BaseModel) and c.__module__ == sc.__name__
             and c is not sc.Strict and c not in REQUEST_ONLY}
+
+
+def test_dataset_created_response(api_client):
+    detail = api_client.get(f"/api/datasets/{main.DEMO_ID}").json()
+    detail.pop("derived")
+    r = api_client.post("/api/datasets", json={"dataset": detail, "created_by": "contract test"})
+    assert r.status_code == 201, r.text
+    _collect(sc.DatasetCreated.model_validate(r.json()))
+    assert r.json()["dataset"]["id"] != main.DEMO_ID
 
 
 def test_every_response_model_was_exercised_with_live_data(api_client, world):

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from core.domain import (Changeover, Downtime, FactoryDataset, FactoryInfo, Machine, Material,
                          MaterialDelivery, Order, Product, Routing, TariffPeriod)
 
+from . import external_tools
 from .base import Agent, AgentOutcome, AgentStatus, MissionState
 from .isolated import run_isolated
 
@@ -246,7 +247,7 @@ class DataQualityAgent(Agent):
                 issues.append(_issue("WARNING", "MATERIAL_SHORTAGE",
                                      f"{row['material']}: {row['min_required_kg']} kg required, "
                                      f"{row['available_in_horizon_kg']} kg available in horizon"))
-        if not ds.info.co2e_enabled:
+        if not ds.info.co2e_enabled and not (ds.info.country_code and external_tools.enabled()):
             issues.append(_issue("INFO", "NO_EMISSION_FACTOR",
                                  "No documented grid emission factor configured: CO2e will not be reported."))
         if ds.info.is_synthetic:

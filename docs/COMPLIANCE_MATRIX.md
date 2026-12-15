@@ -17,7 +17,7 @@ Status: **Met** = evidence exists and was checked on 15 December 2026. **Team** 
 | --- | --- | --- | --- |
 | Goal decomposition | 8 | Partly | A mission is split into eight agent tasks; Production Planning turns 14 orders into 28 operations with 62 machine options; Data Quality can stop the run. Limit: the order of agents is fixed, and the language model does not plan |
 | Real actions, visible before/after | 6 | Met | Stored data sets, plans, approvals and dispatch lists; baseline vs optimized table and Gantt chart; every tool call with input and output under **Evidence**. The release is simulated (no machine is controlled) |
-| At least two genuine external tools | 7 | Met | Our World in Data (Ember) carbon intensity and Open-Meteo weather, called in every mission. URL, HTTP 200 and SHA-256 shown in the UI (rehearsal section 3; `verify_e2e.py --external`) |
+| At least two genuine external tools | 7 | Met | Our World in Data (Ember) carbon intensity and Open-Meteo weather, called in every mission. URL, HTTP 200 and SHA-256 shown in the UI (rehearsal section 3; `verify_e2e.py --external`). Limit: the carbon factor converts kWh into reported CO2e and the weather is advice for the reviewer; neither changes the schedule |
 | Human approval | 4 | Met | Release refused before approval (HTTP 409) and no release button shown; named approval; release only once. Rehearsal section 4; `tests/test_release_safety.py` |
 
 ## 3. Quick judging session (25)
@@ -34,7 +34,7 @@ Status: **Met** = evidence exists and was checked on 15 December 2026. **Team** 
 
 | Item | Pts | Status | Evidence |
 | --- | --- | --- | --- |
-| Code organization | 3 | Met | `backend/agents`, `backend/optimization`, `backend/core`, `backend/app`; `frontend/src`; generated API contracts in `contracts/`; 272 Python tests, 101 frontend unit tests, 2 browser suites |
+| Code organization | 3 | Met | `backend/agents`, `backend/optimization`, `backend/core`, `backend/app`; `frontend/src`; generated API contracts in `contracts/`; 284 Python tests, 101 frontend unit tests, 2 browser suites |
 | Technical description | 3 | Met | `artifacts/OPTIFACT_Technical_Description.pdf`, exactly 2 pages (checked by `tests/test_submission_files.py`) |
 | Run instructions | 2 | Met | README; `docs/SUBMISSION_CHECKLIST.md` (exact commands) |
 | Safe data sources | 2 | Met | `docs/DATA_SOURCES.md`: synthetic plant, no personal data, CC BY 4.0 services, only country code or coordinates sent |

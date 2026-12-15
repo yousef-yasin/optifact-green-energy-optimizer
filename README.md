@@ -140,7 +140,7 @@ Results on 15 December 2026 (Windows 11, Python 3.10.11, Node 22):
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Python unit, API, contract and agent tests | `backend\.venv\Scripts\python.exe -m pytest -q` | 272 passed |
+| Python unit, API, contract and agent tests | `backend\.venv\Scripts\python.exe -m pytest -q` | 284 passed |
 | Frontend type check and unit tests | `cd frontend; npm run typecheck; npm test` | 101 passed |
 | Browser tests, API mode | `cd frontend; npm run build; npm run test:e2e:api` | 18 passed |
 | Browser tests, in-browser demo data | `cd frontend; npm run build:mock; npm run test:e2e` | 22 passed |

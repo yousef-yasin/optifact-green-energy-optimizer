@@ -75,6 +75,18 @@ def test_weather_covers_the_horizon_and_picks_archive_or_forecast(web, demo_ds):
     assert len(web.requests) == n
 
 
+@pytest.mark.parametrize("answer", [
+    httpx.Response(500), httpx.Response(200, text="<html>"), httpx.Response(200, json={}),
+    httpx.Response(200, json={"hourly": {"time": ["2026-01-05T00:00"], "temperature_2m": [], "shortwave_radiation": []}}),
+    httpx.Response(200, json={"hourly": {"time": ["2026-01-05T00:00"], "temperature_2m": ["hot"], "shortwave_radiation": [1]}}),
+    httpx.Response(200, json={"hourly": {"time": ["2026-01-05T00:00"], "temperature_2m": [None], "shortwave_radiation": [None]}}),
+])
+def test_unusable_weather_answers_raise_and_never_invent_a_value(web, demo_ds, answer):
+    web.handler = lambda q: answer
+    with pytest.raises(x.ExternalToolError):
+        x.site_weather(demo_ds.info, today=date(2026, 1, 4))
+
+
 def test_only_place_and_dates_leave_the_computer(web, demo_ds):
     web.handler = lambda q: httpx.Response(200, json=weather_json())
     x.site_weather(demo_ds.info, today=date(2026, 12, 15))

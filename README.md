@@ -270,7 +270,7 @@ START_DEMO.bat       Windows launcher
 
 Do not commit databases, `.env` files or real company or personal data; `.gitignore` excludes the common cases.
 
-**Authors:** Yousef Yasin and Hesham Yehya (see the commit history).
+**Authors:** the OPTIFACT Team.
 
 ## License
 

@@ -2,7 +2,7 @@
 
 **Before recording.** Close other programs and check that at least 3 GB of memory is free if the language model should appear. Run `START_DEMO.bat -Check` once, then `START_DEMO.bat`. Set the time limit to 20 s. Record at 1920×1080. Do one full practice run. Do not cut the agent run: speed it up only with a visible "2×" label.
 
-| Time | On screen | Say | Speaker |
+| Time | On screen | Say | Speaker (1, 4 = Yousef Yasin; 2, 3 = Hesham Yehya) |
 | --- | --- | --- | --- |
 | 0:00–0:40 | Title, then Overview | The problem: electricity prices change during the day and machines differ in efficiency, but schedules ignore both. OPTIFACT plans for energy, cost and waste. The demo plant is synthetic. | 1 |
 | 0:40–1:30 | Agent table from the technical description | Eight agents in a fixed order. CP-SAT calculates, a separate agent checks, a person decides. | 1 |

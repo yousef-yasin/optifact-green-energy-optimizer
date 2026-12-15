@@ -23,6 +23,20 @@ Every start creates a new, disposable database in `.demo\`. `backend\optifact.db
 
 **If something fails:** "Port is already in use" → add `-Port 8020`. "LLM skipped" → less than 3 GB of memory is free; close programs or continue without the model. A warning on agent 1 or 3 → a web service could not be reached; the mission continues without its data.
 
+## Initial state and test inputs
+
+**Ready initial state:** every `START_DEMO.bat` start creates a new database holding only the synthetic demo plant (6 machines, 8 products, 14 orders, 72 hours, illustrative tariff). There are no missions, plans or approvals yet, and earlier demos are not visible. `-KeepData` continues the last one instead.
+
+| Test input | Where | Expected |
+| --- | --- | --- |
+| Demo plant | Loaded automatically; also `datasets/judge_inputs/1_demo_factory.xlsx` | Accepted |
+| Changed plant (half of SO-101, earlier SO-102 deadline, higher peak tariff) | `datasets/judge_inputs/2_changed_factory.xlsx` | Accepted as a new data set; different result |
+| Invalid plant (negative quantity, negative due hour) | `datasets/judge_inputs/3_invalid_factory.xlsx` | Refused; SO-101 and SO-103 named; nothing stored |
+| Live input | **Factory data** page: change any order, then **Check and save as new data** | Used by the next run |
+| Mission that cannot be met | **Optimization**: deadline shift -8 h, demand ×1.30 | `INFEASIBLE` or `NO_SOLUTION` with the reason; no plan offered |
+
+Step-by-step test: [docs/JUDGE_QUICK_TEST.md](docs/JUDGE_QUICK_TEST.md). Source code: https://github.com/yousef-yasin/optifact-green-energy-optimizer (branch `fix/end-to-end-verification`).
+
 ## Manual setup
 
 These commands use the default database `backend\optifact.db`. Set `OPTIFACT_DATABASE_URL` first if that file must not be touched.

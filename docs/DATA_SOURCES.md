@@ -1,5 +1,7 @@
 # Data sources
 
+**No real personal data.** Customers are named "Customer A (fictional)" and so on; there are no people, e-mail addresses or real companies in the data. Reviewer names typed during a demo are stored only in the local disposable database.
+
 | Data | Source | Real or synthetic | Used for | Licence |
 | --- | --- | --- | --- | --- |
 | Plant, orders, machines, materials, maintenance (`datasets/demo_factory`) | Written for this project by `scripts/generate_demo_dataset.py` | **Synthetic.** No real factory or customer | All demo missions | Project |

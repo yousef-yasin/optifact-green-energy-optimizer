@@ -1,42 +1,59 @@
-# Compliance matrix
+# Compliance matrix (official 100-point rubric)
 
-> **Incomplete: the official text is missing.** The official scoring criteria, their points (100 in total) and the exact list of the six mandatory deliverables are not in this repository. The tables below use the requirements from the team's work order. Do not submit this file before the column "Official reference" is filled in from the official document.
+Status: **Met** = evidence exists and was checked on 15 December 2026. **Team** = depends on the team on the day. **Partly** = met, with a limit judges may notice.
+"Rehearsal" = `frontend/tests/e2e/rehearsal.mjs` (25 checks, real browser, fresh clone). "E2E check" = `scripts/verify_e2e.py` (70–71 checks, own database).
 
-Status: **Done** = implemented and checked by the named evidence. **Team** = needs the team. **Optional** = works only under the stated condition.
+## 1. Model functionality and stability (30)
 
-## Requirements
-
-| # | Requirement (work order) | Official reference / points | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| 1 | Runs reliably from the README | ? | Done | `START_DEMO.bat`, README. Not yet tried on a second computer |
-| 2 | Eight agents, real tasks, correct order | ? | Done | `backend/agents/orchestrator.py`; `verify_e2e.py` part 1 |
-| 3 | Real CP-SAT optimization, measurable before and after | ? | Done | `backend/optimization/`; energy and cost recomputed in `verify_e2e.py` |
-| 4 | At least two real external tools | ? | Done | `backend/agents/external_tools.py`; `verify_e2e.py --external` |
-| 5 | New factory data entered or imported and used | ? | Done | Factory data page; `tests/test_factory_data.py` |
-| 6 | Changed and invalid inputs handled | ? | Done | `verify_e2e.py` parts 4 and 5 |
-| 7 | Progress, outputs, reasoning and evidence visible | ? | Done | Evidence panels; `frontend/tests/e2e/rehearsal.mjs` |
-| 8 | Stop for human approval before simulated execution | ? | Done | `approval_controller.py`; `tests/test_release_safety.py` |
-| 9 | Audit history; PDF, XLSX, CSV | ? | Done | `backend/app/reports.py`; `verify_e2e.py` part 3 |
-| 10 | README, two-page description, data sources, Windows setup | ? | Done | See the next table |
-| – | Local language model | ? | Optional | Used only with Ollama, `llama3.2:3b` and 3 GB of free memory |
-
-## Deliverables
-
-The official six are not known. These are the items named in the work order.
-
-| Deliverable | Official reference | Status | File |
+| Item | Pts | Status | Evidence |
 | --- | --- | --- | --- |
-| Working application and source code | ? | Done | Repository, `START_DEMO.bat` |
-| Demo video, at most 10 minutes | ? | **Team: to be recorded** | Script: `docs/VIDEO_SCRIPT.md` |
-| README with Windows setup | ? | Done | `README.md` |
-| Technical description, two pages | ? | Done | `artifacts/OPTIFACT_Technical_Description.pdf` |
-| Data-source documentation | ? | Done | `docs/DATA_SOURCES.md` |
-| Demo data set | ? | Done | `datasets/demo_factory`, `datasets/judge_inputs` |
+| README-based startup | 10 | Met | README "Start the demo on Windows"; `START_DEMO.bat`. Fresh `git clone` + `START_DEMO.bat -Check`: installed, built, 70 checks passed, server started. Not yet tried on a second computer |
+| Stability with changed inputs | 6 | Met | E2E check part 5: changed workbook gives a different, valid plan (8,937.8 → 8,496.0 kWh). `2_changed_factory.xlsx` imported via the API. Judge test step 11 (demand ×1.30, deadlines −8 h) |
+| Invalid / incomplete input | 4 | Met | `3_invalid_factory.xlsx` → HTTP 422 naming SO-101 and SO-103, nothing stored. Rehearsal: negative quantity refused on screen. Missing or unknown columns, oversize files: `tests/test_factory_data.py`. Impossible missions return `INFEASIBLE`/`NO_SOLUTION` (E2E check part 4) |
 
-## Known gaps a judge may notice
+## 2. Agent depth (25)
 
-- No login: reviewer names are typed, not verified.
-- Savings are simulated on synthetic data; there is no real factory partner.
-- A short solve usually ends `FEASIBLE`, not proven optimal. The gap is shown.
-- The weather informs the reviewer but does not influence the schedule.
-- The agent order is fixed. The language model does not plan or choose tools.
+| Item | Pts | Status | Evidence |
+| --- | --- | --- | --- |
+| Goal decomposition | 8 | Partly | A mission is split into eight agent tasks; Production Planning turns 14 orders into 28 operations with 62 machine options; Data Quality can stop the run. Limit: the order of agents is fixed, and the language model does not plan |
+| Real actions, visible before/after | 6 | Met | Stored data sets, plans, approvals and dispatch lists; baseline vs optimized table and Gantt chart; every tool call with input and output under **Evidence**. The release is simulated (no machine is controlled) |
+| At least two genuine external tools | 7 | Met | Our World in Data (Ember) carbon intensity and Open-Meteo weather, called in every mission. URL, HTTP 200 and SHA-256 shown in the UI (rehearsal section 3; `verify_e2e.py --external`) |
+| Human approval | 4 | Met | Release refused before approval (HTTP 409) and no release button shown; named approval; release only once. Rehearsal section 4; `tests/test_release_safety.py` |
+
+## 3. Quick judging session (25)
+
+| Item | Pts | Status | Evidence |
+| --- | --- | --- | --- |
+| Successful run | 6 | Met / Team | Rehearsal and E2E check pass on a fresh clone. On the day: run `START_DEMO.bat -Check` 10 minutes early |
+| Technical Q&A readiness | 6 | Team | `docs/JUDGE_QA.md`; each presenter must practise their answers |
+| Clear explanation | 3 | Team | `docs/VIDEO_SCRIPT.md`, the technical description, the plain-language briefing of agent 7 |
+| Team participation | 3 | Team | `docs/TEAM_ROLES.md` gives every member a speaking part |
+| Handling a new live input | 7 | Met | **Factory data** page (edit or Excel import), stored as a new data set and used by the next run; rehearsal section 1; judge workbooks |
+
+## 4. Code, documentation and data (10)
+
+| Item | Pts | Status | Evidence |
+| --- | --- | --- | --- |
+| Code organization | 3 | Met | `backend/agents`, `backend/optimization`, `backend/core`, `backend/app`; `frontend/src`; generated API contracts in `contracts/`; 272 Python tests, 101 frontend unit tests, 2 browser suites |
+| Technical description | 3 | Met | `artifacts/OPTIFACT_Technical_Description.pdf`, exactly 2 pages (checked by `tests/test_submission_files.py`) |
+| Run instructions | 2 | Met | README; `docs/SUBMISSION_CHECKLIST.md` (exact commands) |
+| Safe data sources | 2 | Met | `docs/DATA_SOURCES.md`: synthetic plant, no personal data, CC BY 4.0 services, only country code or coordinates sent |
+
+## 5. Impact (10)
+
+| Item | Pts | Status | Evidence |
+| --- | --- | --- | --- |
+| Measurable impact | 4 | Partly | Before/after on the same data, recomputed independently: e.g. −7.8% kWh, −13.2% cost, −36.6% peak-period energy, −23.9% waste (E2E check of 15 Dec). Limit: simulated on synthetic data, not measured in a factory |
+| Target-user fit | 3 | Partly | Production planners in energy-intensive plants with time-of-use tariffs; JOD, Jordanian grid factor, Arabic interface, Excel input. Limit: not yet tested with a real planner |
+| Post-competition potential | 3 | Partly | Runs on one office PC for about 7 JOD/month; next steps: pilot with real meter data, login, factory-system connector (technical description §8–9). Not started |
+
+## Six mandatory deliverables
+
+| # | Deliverable | Status | Where |
+| --- | --- | --- | --- |
+| 1 | Working application with local startup instructions | Met | `START_DEMO.bat`, README |
+| 2 | Source code accessible to judges | Met, see note | Public repository; the work is on branch `fix/end-to-end-verification`. `main` does not contain it yet |
+| 3 | README with setup, test inputs and ready initial state | Met | README sections "Start the demo on Windows" and "Initial state and test inputs" |
+| 4 | Exactly 2-page technical description | Met | Architecture §1, tools and reasons §3, model and reason §2 and §4, human approval §5, capabilities and limits §7 and §9, monthly cost §8 |
+| 5 | Data-source documentation, no real personal data | Met | `docs/DATA_SOURCES.md` |
+| 6 | Video under 10 minutes | **Team (tonight)** | Script: `docs/VIDEO_SCRIPT.md` (9 minutes) |

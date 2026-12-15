@@ -27,6 +27,8 @@ Each order has a forming and a finishing operation on a 15-minute grid. CP-SAT c
 - **Objective:** a weighted sum of electricity cost at the time-of-use tariff, total kWh, peak-period kWh and material waste. The user sets the weights. CO2e and weather are reported but are not part of the objective.
 - **Baseline:** earliest-due-date dispatching on the same data and under the same rules. It is a simulated reference, not historical data.
 
+**Why CP-SAT:** scheduling with machine choice, sequences and time windows is a combinatorial problem. CP-SAT is free, handles these constraints exactly and reports a proven bound. A language model cannot guarantee a valid schedule.
+
 The solver status is always shown as returned. `FEASIBLE` means valid but not proven optimal, and the gap to the proven bound is displayed.
 
 ## 3. External tools
@@ -36,11 +38,13 @@ Both services are public and need no key. Only a country code, or coordinates an
 - **Our World in Data (Ember)** supplies the yearly carbon intensity of the country's electricity. The factor is applied to both plans, so CO2e appears only with a documented source.
 - **Open-Meteo** supplies hourly temperature and sunshine for the planning horizon. The briefing reports how much of the plan's energy falls in sunny or hot hours. This is advice for the reviewer.
 
+**Why these two:** CO2e needs a sourced factor for the plant's country, and a reviewer needs the site conditions for the planned days. Both services are free, keyless and licensed CC BY 4.0, and they need no personal or company data.
+
 The trace keeps the request address, HTTP status, size, time and SHA-256 of each answer. If a service fails, the error is recorded, the agent shows a warning, and the mission continues without that information. No stored value is substituted.
 
 ## 4. Role of the language model
 
-The optional model runs locally through Ollama (`llama3.2:3b`). It selects which verified sentences to highlight; the application copies those sentences exactly and keeps the full text. It never produces numbers, schedules, validation results or approvals. Without the model, or with too little free memory, the calculated text is used and the plan says so.
+The optional model runs locally through Ollama (`llama3.2:3b`). It selects which verified sentences to highlight; the application copies those sentences exactly and keeps the full text. It never produces numbers, schedules, validation results or approvals. **Why this model:** it is small enough for a normal office computer (about 2 GB), runs offline at no cost, and sends no factory data outside. Verified on 15 December 2026: the model answered and the plan was marked `source: llm`. Without the model, or with too little free memory, the calculated text is used and the plan says so.
 
 ## 5. Human control, audit and reports
 
@@ -66,6 +70,18 @@ Synthetic demo plant: 6 machines, 14 orders, 72 hours; 30-second solver limit wi
 
 The solver status was `FEASIBLE` with a gap of 27.9%, so this plan is valid but better ones may exist. All orders were on time in the optimized plan.
 
-## 8. Technology and limits
+## 8. Monthly cost (estimate)
+
+| Item | Per month | Assumption |
+| --- | --- | --- |
+| Software and licences | 0 JOD | Open-source; Llama 3.2 under Meta's community licence |
+| External data | 0 JOD | Free tiers; Open-Meteo's free tier is for non-commercial use, and a commercial subscription is not included |
+| Language model | 0 JOD | Runs locally; no paid API |
+| Computer | 0 JOD extra | An existing Windows PC with 16 GB of memory |
+| Electricity for that PC | about 7 JOD | 100 W all month = 72 kWh × 0.10 JOD/kWh |
+
+Total: about 7 JOD per month for an always-on pilot. Not included: staff time, a commercial weather plan, and connecting real factory systems.
+
+## 9. Technology and limits
 
 React and TypeScript interface; Python, FastAPI and SQLite backend; OR-Tools 9.15. An end-to-end script repeats the whole workflow on a disposable database and recomputes energy, cost and CO2e independently. Current limits: no login, so reviewer names are not verified; one mission at a time; the bundled tariff is illustrative; no connection to real factory systems; PDF reports cannot print Arabic letters.

@@ -22,7 +22,7 @@ Judge scenarios: [JUDGE_QUICK_TEST.md](JUDGE_QUICK_TEST.md). Questions: [JUDGE_Q
 - [x] Real local model: `verify_e2e.py --external --require-llm` passed 71 checks; agent 7 recorded `source: llm, model: llama3.2:3b`.
 - [x] Judge workbooks imported through the API: demo and changed accepted, invalid refused (SO-101, SO-103), nothing stored for it.
 - [x] Technical description: exactly 2 pages, including monthly cost with assumptions.
-- [x] Python tests 272 passed; frontend unit tests 101; browser suites 18 (API) and 22 (mock).
+- [x] Python tests 284 passed; frontend unit tests 101; browser suites 18 (API) and 22 (mock).
 - [x] Deliverables 1–5 complete (see COMPLIANCE_MATRIX.md). Repository is public.
 
 ## Remaining team tasks

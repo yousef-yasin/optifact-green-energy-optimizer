@@ -20,6 +20,7 @@ OPTIFACT plans a factory's production so that it uses less electricity, costs le
 - [Documentation](#documentation)
 - [Limitations and roadmap](#limitations-and-roadmap)
 - [Contributing](#contributing)
+- [License](#license)
 
 ## Why OPTIFACT
 
@@ -269,4 +270,8 @@ START_DEMO.bat       Windows launcher
 
 Do not commit databases, `.env` files or real company or personal data; `.gitignore` excludes the common cases.
 
-**Authors:** Yousef Yasin and Hesham Yehya (see the commit history). No licence file has been added yet, so all rights are reserved by the authors until one is.
+**Authors:** Yousef Yasin and Hesham Yehya (see the commit history).
+
+## License
+
+OPTIFACT is released under the [MIT License](LICENSE), copyright 2026 OPTIFACT contributors. The license covers this repository's own code, documentation and synthetic data. Third-party packages installed from `backend/requirements.txt` and `frontend/package.json`, the optional Llama 3.2 model, and the data returned by Our World in Data and Open-Meteo keep their own licenses (see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)).

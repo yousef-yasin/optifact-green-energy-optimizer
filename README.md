@@ -19,6 +19,7 @@ Every start creates a new, disposable database in `.demo\`. `backend\optifact.db
 | [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | What is real, what is synthetic, licences, workbook format |
 | [docs/COMPLIANCE_MATRIX.md](docs/COMPLIANCE_MATRIX.md) | Requirements and evidence |
 | [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md), [docs/TEAM_ROLES.md](docs/TEAM_ROLES.md) | Video and presentation |
+| [docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md) | Exact commands, what was verified, what is still open |
 
 **If something fails:** "Port is already in use" → add `-Port 8020`. "LLM skipped" → less than 3 GB of memory is free; close programs or continue without the model. A warning on agent 1 or 3 → a web service could not be reached; the mission continues without its data.
 
